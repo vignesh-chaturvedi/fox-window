@@ -52,6 +52,16 @@ test('a photo comes out in full size', async ({ page }) => {
   await expect(dialog).toBeHidden();
 });
 
+test('a photo can be taken while the demo is paused', async ({ page }) => {
+  await page.goto('/?effect=indigo');
+  await phase(page, 'open');
+  await page.getByRole('button', { name: 'Pause the demo' }).click();
+  await page.getByRole('button', { name: 'Photo' }).click();
+  await expect(page.getByRole('dialog', { name: 'Your photo' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Play the demo' })).toBeVisible();
+});
+
 test('a clip can be recorded and saved', async ({ page }) => {
   await page.goto('/?effect=indigo');
   await page.keyboard.press('r');

@@ -18,8 +18,13 @@ export class Studio {
   private recording: Recording | null = null;
   private counting: AbortController | null = null;
   private address = '';
+  private wasPaused = false;
 
-  constructor(private readonly player: Player) {
+  /** `resume` sets a paused demo going again, since a clip needs movement. */
+  constructor(
+    private readonly player: Player,
+    private readonly resume: () => void,
+  ) {
     find('photo').addEventListener('click', () => void this.photo());
     find('stop').addEventListener('click', () => void this.record());
     const record = find('record');
@@ -45,6 +50,7 @@ export class Studio {
   async record() {
     if (this.recording) return this.finish();
     if (this.busy || !canRecord() || !(await this.countDown())) return;
+    if (this.player.paused) this.resume();
     this.player.steady = true;
     this.recording = new Recording(this.player.stage.canvas);
     flag('recording', true);
@@ -120,6 +126,7 @@ export class Studio {
     share.hidden = !navigator.canShare?.({ files: [file] });
     // Closing the share sheet without sharing is not an error worth showing.
     share.onclick = () => void navigator.share({ files: [file] }).catch(() => {});
+    this.wasPaused = this.player.paused;
     this.player.paused = true;
     this.dialog.showModal();
     save.focus();
@@ -128,6 +135,6 @@ export class Studio {
   private putAway() {
     this.view.replaceChildren();
     URL.revokeObjectURL(this.address);
-    this.player.paused = false;
+    this.player.paused = this.wasPaused;
   }
 }

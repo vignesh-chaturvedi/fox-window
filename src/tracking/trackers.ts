@@ -40,7 +40,7 @@ export class Trackers {
   onChange: () => void = () => {};
   /** With no hands up there is no window, so the other trackers can rest. */
   handsOnly = true;
-  /** Leaves the graphics chip to an effect that needs all of it. */
+  /** Leaves the graphics chip to an effect that needs all of it. Set before `want`. */
   spareGraphics = false;
 
   /**
@@ -50,6 +50,7 @@ export class Trackers {
    */
   private readonly steady = this.start('hands', 'CPU');
   private rival: Helper | null = null;
+  private rivalCame = false;
   private rivalWon = false;
 
   private readonly extras = new Map<Extra, Helper>();
@@ -65,13 +66,19 @@ export class Trackers {
   }
 
   /**
-   * Nothing happens until two hands are seen, so on a slow connection the hand
-   * tracker must not share it with the rest. Everything else waits its turn.
+   * Starts whatever is still missing, one tracker after the other: hands first,
+   * since nothing happens without them, and the trial on the graphics chip last.
+   * All at once, they would hold each other up and make the page stutter.
    */
   private load() {
-    if (!this.handsReady) return;
-    for (const kind of this.wanted) {
-      if (!this.extras.has(kind)) this.extras.set(kind, this.start(kind, 'CPU'));
+    const started = [this.steady, this.rival, ...this.extras.values()];
+    if (started.some((helper) => helper?.state === 'loading')) return;
+    const alone = this.steady.state === 'failed';
+    const next = [...this.wanted].find((kind) => !this.extras.has(kind));
+    if (next && !(alone && !this.rivalCame)) this.extras.set(next, this.start(next, 'CPU'));
+    else if (!this.rivalCame && (alone || !this.spareGraphics)) {
+      this.rivalCame = true;
+      this.rival = this.start('hands', 'GPU');
     }
   }
 
@@ -143,9 +150,7 @@ export class Trackers {
         if (kind !== 'hands' || helper === this.look?.hands) this.settle(kind);
         if (helper === this.rival) this.rival = null;
       }
-      // Ready or not, now is the time to see what the graphics chip can do.
-      if (helper === this.steady) this.rival = this.start('hands', 'GPU');
-      if (kind === 'hands') this.load();
+      this.load();
       this.onChange();
     };
     helper.onAnswer = (id, answer) => {

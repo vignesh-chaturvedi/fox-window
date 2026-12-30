@@ -53,7 +53,7 @@ const run = (player: Player) => {
     director.choose(kind);
   });
   const beat = new BeatPanel(director, () => plan());
-  const studio = new Studio(player);
+  const studio = new Studio(player, () => still(false));
   let trackers: Trackers | null = null;
   let live: LiveSource | null = null;
   let coach = new Coach();

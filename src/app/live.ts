@@ -45,8 +45,8 @@ export class LiveSource implements Source {
   }
 
   serve({ needs, heavy = false }: Pick<EffectKind, 'needs' | 'heavy'>) {
-    this.trackers.want(needs);
     this.trackers.spareGraphics = heavy;
+    this.trackers.want(needs);
     if (!needs.includes('face')) this.face = null;
     if (!needs.includes('body')) this.body = null;
     if (!needs.includes('person')) this.stage.setPerson(null);

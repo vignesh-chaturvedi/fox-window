@@ -119,7 +119,11 @@ export class Player {
 
   /** The next drawn frame, as a file. */
   photo(): Promise<Blob | null> {
-    return new Promise((resolve) => this.photos.push(resolve));
+    return new Promise((resolve) => {
+      this.photos.push(resolve);
+      // Nothing is drawn while paused, so the wait would never end.
+      if (this.paused) this.draw(this.last);
+    });
   }
 
   private serve() {
