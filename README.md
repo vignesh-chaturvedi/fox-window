@@ -1,11 +1,85 @@
 # Fox Window
 
-Make a window with your fingers, hold it up to your face, and see what is really there: your skull, an anime you, a fox in a mask.
+Make a window with your fingers, hold it up to your face, and see what is really there.
 
-It runs in the browser, on your own machine. No install, no account, no API key.
+### [Open it in your browser](https://vignesh-chaturvedi.github.io/fox-window/)
 
-**Status:** being built, phase by phase. See the [build plan](docs/plan.md) and the [research](docs/research.md) behind it.
+No install and no account. Your video never leaves your device.
+
+[![Two hands open a glowing window in front of a face. Inside it the face turns into a skull, an anime drawing, a fox mask, manga, neon, a heat picture, glass and falling code](docs/hero.webp)](https://vignesh-chaturvedi.github.io/fox-window/)
+
+The person in these pictures is drawn. With your camera on, it is you.
+
+## How to use it
+
+1. Press **Use my camera**.
+2. Hold both hands up and stretch your thumbs and index fingers apart. The space between your four fingertips becomes a window.
+3. Touch your hands together and open them again for the next effect.
+4. Stretch past both edges to fill the whole picture. Touch your hands together to go back.
+
+The first time you turn the camera on, the page fetches 10 to 20 MB of trackers. After that your browser has them.
+
+**Photo** and **Record** count down from three, so you have time to get your hands up. Clips come out full size, 4:5 or 9:16, ready to post. With **Beat** you tap along to a song, and the window changes on every beat.
+
+## What you can see
+
+| | | |
+| --- | --- | --- |
+| ![X-ray](docs/effects/xray.webp) **X-ray**<br>Your skull, jaw, ribs and hand bones | ![Anime](docs/effects/anime.webp) **Anime**<br>You, drawn by a neural network | ![Kitsune](docs/effects/kitsune.webp) **Kitsune**<br>A fox mask, a shrine and fox fire |
+| ![Manga](docs/effects/manga.webp) **Manga**<br>Ink, dots and speed lines | ![Neon](docs/effects/neon.webp) **Neon**<br>Bent glass tubes | ![Thermal](docs/effects/thermal.webp) **Thermal**<br>A heat camera |
+| ![Vanish](docs/effects/vanish.webp) **Vanish**<br>You, as clear as glass | ![The past](docs/effects/past.webp) **The past**<br>You, two seconds ago | ![Code rain](docs/effects/rain.webp) **Code rain**<br>You, made of falling symbols |
+
+## How it works
+
+- **The window sits exactly on your fingertips.** Each camera picture waits for its own tracking result before it is shown, so the two can never drift apart.
+- **The page stays at 60 frames a second** on a MacBook Air M2. The trackers for hands, face and body ([MediaPipe](https://github.com/google-ai-edge/mediapipe)) run in workers of their own.
+- **The skull is not a 3D model.** It is sculpted in code and X-rayed ray by ray, so thick bone is bright and thin bone is not. It turns with your head and opens its jaw with yours.
+- **The anime face is a real neural network.** [DCT-Net](https://github.com/menyifang/DCT-Net) runs in plain WebGL2 shaders, without a machine learning library. One face takes about 22 ms, spread over several screen refreshes.
+- **Nothing is sent anywhere.** The page and its workers refuse every request to another site.
+
+More in the [build plan](docs/plan.md) and the [research](docs/research.md) behind it.
+
+## Run it on your computer
+
+You need [Node](https://nodejs.org) 22.12 or newer.
+
+```bash
+git clone https://github.com/vignesh-chaturvedi/fox-window.git
+cd fox-window
+npm install
+npm run dev
+```
+
+`npm run check` runs the types, lint and unit tests. `npm run build && npm run test:browser` tests the finished page in Chrome, with a picture of real hands as the camera.
+
+## Add your own effect
+
+An effect is one small file. This is a whole one:
+
+```ts
+// src/effects/sunset.ts
+import type { EffectKind } from './effect';
+
+export const sunset: EffectKind = {
+  id: 'sunset',
+  name: 'Sunset',
+  hint: 'Warm light',
+  needs: [],
+  create: () => ({
+    shader: `
+      vec3 effect(vec2 at) {
+        return mix(vec3(0.25, 0.05, 0.30), vec3(1.0, 0.75, 0.40), luma(camera(at)));
+      }`,
+  }),
+};
+```
+
+Add it to the list in `src/effects/index.ts`, and put a small square preview in `public/effects/sunset.webp`. If it needs to know where the face, body or outline of the person is, say so in `needs`. [Neon](src/effects/neon.ts) and [thermal](src/effects/thermal.ts) are good ones to read next.
+
+## The name
+
+In Japanese folklore, a *kitsune no mado*, or fox's window, is a window made with your fingers that shows what is hidden. In Naoko Awa's story of the same name, a fox dyes a boy's thumbs and index fingers blue, and through them he sees what he has lost. That is why your fingertips turn blue here.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) for the code. The trackers, the anime network and the title font are by others and keep their own licenses, listed in [NOTICE](NOTICE). The anime network was trained by its authors on faces collected from the internet.

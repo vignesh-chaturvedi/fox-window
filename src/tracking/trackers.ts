@@ -49,7 +49,7 @@ export class Trackers {
    * seconds to get there, so it has to prove itself on the same pictures.
    */
   private readonly steady = this.start('hands', 'CPU');
-  private rival: Helper | null = this.start('hands', 'GPU');
+  private rival: Helper | null = null;
   private rivalWon = false;
 
   private readonly extras = new Map<Extra, Helper>();
@@ -60,8 +60,17 @@ export class Trackers {
   /** Hands always run. The others only when an effect asks for them. */
   want(kinds: Iterable<Extra>) {
     this.wanted.clear();
-    for (const kind of kinds) {
-      this.wanted.add(kind);
+    for (const kind of kinds) this.wanted.add(kind);
+    this.load();
+  }
+
+  /**
+   * Nothing happens until two hands are seen, so on a slow connection the hand
+   * tracker must not share it with the rest. Everything else waits its turn.
+   */
+  private load() {
+    if (!this.handsReady) return;
+    for (const kind of this.wanted) {
       if (!this.extras.has(kind)) this.extras.set(kind, this.start(kind, 'CPU'));
     }
   }
@@ -134,6 +143,9 @@ export class Trackers {
         if (kind !== 'hands' || helper === this.look?.hands) this.settle(kind);
         if (helper === this.rival) this.rival = null;
       }
+      // Ready or not, now is the time to see what the graphics chip can do.
+      if (helper === this.steady) this.rival = this.start('hands', 'GPU');
+      if (kind === 'hands') this.load();
       this.onChange();
     };
     helper.onAnswer = (id, answer) => {

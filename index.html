@@ -57,40 +57,40 @@
           <button id="record" type="button"><i aria-hidden="true"></i>Record</button>
         </div>
       </footer>
+
+      <div id="settings" popover aria-labelledby="settings-title">
+        <h2 id="settings-title">Settings</h2>
+        <label id="camera-field" hidden>Camera <select id="camera"></select></label>
+        <fieldset>
+          <legend>Picture</legend>
+          <label><input type="radio" name="format" value="full" checked /> Everything the camera sees</label>
+          <label><input type="radio" name="format" value="post" /> 4:5, for posts</label>
+          <label><input type="radio" name="format" value="tall" /> 9:16, for reels and stories</label>
+        </fieldset>
+        <label><input id="changing" type="checkbox" checked /> A new effect each time your hands meet</label>
+        <label id="mirror-field" hidden><input id="mirror" type="checkbox" checked /> Mirror the picture</label>
+        <label><input id="numbers" type="checkbox" /> Show timings</label>
+        <button id="close-camera" type="button" hidden>Turn the camera off</button>
+        <h3 class="keys">Keys</h3>
+        <dl class="keys">
+          <div><dt><kbd>1</kbd> to <kbd>0</kbd></dt><dd>pick an effect</dd></div>
+          <div><dt><kbd>Space</kbd></dt><dd>next effect</dd></div>
+          <div><dt><kbd>P</kbd></dt><dd>take a photo</dd></div>
+          <div><dt><kbd>R</kbd></dt><dd>start or stop recording</dd></div>
+          <div><dt><kbd>T</kbd></dt><dd>tap the beat</dd></div>
+          <div><dt><kbd>F</kbd></dt><dd>full screen</dd></div>
+        </dl>
+        <p><a href="https://github.com/vignesh-chaturvedi/fox-window">Source code on GitHub</a></p>
+      </div>
+
+      <div id="beat" popover aria-labelledby="beat-title">
+        <h2 id="beat-title">Cut to the beat</h2>
+        <p>Play a song and tap along. The window then shows a new effect on every beat.</p>
+        <button id="tap" class="primary" type="button">Tap here</button>
+        <p id="tempo" role="status">Tap at least three times.</p>
+        <label><input id="beating" type="checkbox" disabled /> Change on every beat</label>
+      </div>
     </main>
-
-    <div id="settings" popover aria-labelledby="settings-title">
-      <h2 id="settings-title">Settings</h2>
-      <label id="camera-field" hidden>Camera <select id="camera"></select></label>
-      <fieldset>
-        <legend>Picture</legend>
-        <label><input type="radio" name="format" value="full" checked /> Everything the camera sees</label>
-        <label><input type="radio" name="format" value="post" /> 4:5, for posts</label>
-        <label><input type="radio" name="format" value="tall" /> 9:16, for reels and stories</label>
-      </fieldset>
-      <label><input id="changing" type="checkbox" checked /> A new effect each time your hands meet</label>
-      <label id="mirror-field" hidden><input id="mirror" type="checkbox" checked /> Mirror the picture</label>
-      <label><input id="numbers" type="checkbox" /> Show timings</label>
-      <button id="close-camera" type="button" hidden>Turn the camera off</button>
-      <h3 class="keys">Keys</h3>
-      <dl class="keys">
-        <div><dt><kbd>1</kbd> to <kbd>0</kbd></dt><dd>pick an effect</dd></div>
-        <div><dt><kbd>Space</kbd></dt><dd>next effect</dd></div>
-        <div><dt><kbd>P</kbd></dt><dd>take a photo</dd></div>
-        <div><dt><kbd>R</kbd></dt><dd>start or stop recording</dd></div>
-        <div><dt><kbd>T</kbd></dt><dd>tap the beat</dd></div>
-        <div><dt><kbd>F</kbd></dt><dd>full screen</dd></div>
-      </dl>
-      <p><a href="https://github.com/vignesh-chaturvedi/fox-window">Source code on GitHub</a></p>
-    </div>
-
-    <div id="beat" popover aria-labelledby="beat-title">
-      <h2 id="beat-title">Cut to the beat</h2>
-      <p>Play a song and tap along. The window then shows a new effect on every beat.</p>
-      <button id="tap" class="primary" type="button">Tap here</button>
-      <p id="tempo" role="status">Tap at least three times.</p>
-      <label><input id="beating" type="checkbox" disabled /> Change on every beat</label>
-    </div>
 
     <dialog id="result" aria-labelledby="result-title">
       <h2 id="result-title"></h2>

@@ -7,7 +7,7 @@ import { AnimeNetwork } from './network';
 /** Side of the network's picture. Must be divisible by four. */
 const SIZE = 288;
 /** How long one run may take, in seconds. Shorter runs follow faces faster. */
-const RUN = 0.05;
+const RUN = 0.06;
 
 // The network wants blue, green, red, from -1 to 1, with the first row on top.
 const CROP = `

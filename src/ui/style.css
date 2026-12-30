@@ -15,6 +15,7 @@
   --bellflower: #4f59f2;
   --glow: #8d95ff;
   --vermilion: #e5482f;
+  --seal: #c93a22;
   --title: 'Shippori Mincho B1', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
   --shade: 0 1px 10px rgb(11 13 26 / 0.7);
   --space: 1rem;
@@ -206,7 +207,7 @@ footer > * {
   gap: 1rem;
   width: min(33rem, 100%);
   padding: 2rem 5rem 7rem clamp(1.25rem, 4vw, 3.5rem);
-  background: linear-gradient(to right, rgb(11 13 26 / 0.92) 35%, rgb(11 13 26 / 0.7) 65%, transparent);
+  background: linear-gradient(to right, var(--night) 8vw, rgb(11 13 26 / 0.88) 40%, rgb(11 13 26 / 0.66) 68%, transparent);
 }
 h1 {
   font: 700 clamp(2.75rem, 5.5vw, 4.5rem) / 1.05 var(--title);
@@ -215,7 +216,7 @@ h1 {
 .seal {
   padding: 0.5rem 0.3125rem;
   border-radius: 0.25rem;
-  background: var(--vermilion);
+  background: var(--seal);
   color: #fff;
   font: 700 1.0625rem/1.15 var(--title);
   writing-mode: vertical-rl;

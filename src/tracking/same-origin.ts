@@ -6,11 +6,26 @@
  *
  * Import this before anything else.
  */
-const real = self.fetch.bind(self);
-
-self.fetch = (input, init) => {
-  const address = input instanceof Request ? input.url : String(input);
+const check = (address: string | URL) => {
   const { origin, protocol } = new URL(address, self.location.href);
-  if (origin === self.location.origin || protocol === 'blob:' || protocol === 'data:') return real(input, init);
-  return Promise.reject(new TypeError(`Refused a request to ${origin}`));
+  if (origin !== self.location.origin && protocol !== 'blob:' && protocol !== 'data:') {
+    throw new TypeError(`Refused a request to ${origin}`);
+  }
 };
+
+const realFetch = self.fetch;
+self.fetch = async (input, init) => {
+  check(input instanceof Request ? input.url : input);
+  return realFetch.call(self, input, init);
+};
+
+const realOpen = XMLHttpRequest.prototype.open as (...all: unknown[]) => void;
+XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, method: string, url: string | URL, ...rest: unknown[]) {
+  check(url);
+  realOpen.call(this, method, url, ...rest);
+};
+
+/** Nothing here has any use for an open line. */
+for (const line of ['WebSocket', 'WebTransport', 'EventSource'] as const) {
+  Object.defineProperty(self, line, { value: undefined });
+}

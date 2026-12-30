@@ -7,7 +7,7 @@ import { COMMON, type Stage } from './stage';
 // and edges stay sharp, as if laid down with a brush.
 const PAINT = `
 uniform vec2 uStep;
-const int R = 6;
+const int R = 5;
 void main() {
   vec4 mean[8];
   vec3 spread[8];
@@ -65,7 +65,7 @@ export class Paint {
     return this.target.texture;
   }
 
-  update(height = 450) {
+  update(height = 380) {
     const { stage } = this;
     if (this.done === stage.picture) return;
     this.done = stage.picture;

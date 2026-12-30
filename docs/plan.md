@@ -21,7 +21,7 @@ The name comes from Japanese folklore. A *kitsune no mado*, or fox's window, is 
 
 ## Phases
 
-Each phase ends with a commit on `main`.
+Each phase ends with a commit on `main`. All six are done.
 
 1. **The window.** Camera, trackers in workers, the gesture, the glowing window that sits behind your fingers, and a drawn performer for people without a camera.
    *Done when* the window opens, follows, closes and survives a hand that drops out, with tests for each.
@@ -37,12 +37,13 @@ Each phase ends with a commit on `main`.
 
 ## Budget, on a MacBook Air M2
 
-| | Target |
-| --- | --- |
-| Drawing | under 8 ms a frame |
-| Page | 60 frames a second while tracking runs |
-| Window against fingertips | 0 frames behind |
-| Download before the first window opens | under 16 MB, then cached |
+| | Target | Measured in Chrome |
+| --- | --- | --- |
+| Drawing, full HD | under 8 ms a frame | 1.1 to 3.5 ms, anime 8.4 ms with its network |
+| Page | 60 frames a second while tracking runs | 60, with every effect |
+| Camera pictures shown | as many as the camera gives | 25 to 29 a second out of 30 |
+| Window against fingertips | 0 frames behind | 0 |
+| Download before the first window opens | under 16 MB, then cached | 10 MB |
 
 ## Not now
 

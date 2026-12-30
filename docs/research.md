@@ -74,6 +74,19 @@ An X-ray is a sum: every bit of bone along the ray stops some light. So the shad
 
 DCT-Net's own model card says its anime faces were collected from the internet. The licence is clear, the origin of the training pictures is not, and the README should say so.
 
+### Running it
+
+The usual way is a runtime such as LiteRT.js or onnxruntime-web, which adds 11 MB or more and prefers WebGPU. DCT-Net's network is only 18 convolutions, so it runs in WebGL2 shaders written for this project instead.
+
+| Version | One 288 x 288 face, measured |
+| --- | --- |
+| Every layer in textures of its own size | 36.7 ms |
+| Small layers side by side in one larger texture | **21.9 ms** |
+
+The numbers of both are the same. The second is faster because graphics chips hand out work by area. A 72 x 72 picture is only a few tiles, so most cores sat idle. The result matches a plain calculation of the same network to within 0.01 on a scale from -1 to 1.
+
+The network ends with a guided filter, which describes its picture as a change to the camera picture, piece by piece. Applying those changes to the full-size camera picture gives sharp edges from a small network.
+
 ## The gesture
 
 - A window opens when both hands show a straight index finger with the thumb well apart, for about a tenth of a second. It closes at a much smaller size than it opens at, so it does not flicker.
