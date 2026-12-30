@@ -1,5 +1,13 @@
 import type { EffectKind } from './effect';
 import { indigo } from './indigo';
+import { manga } from './manga';
+import { neon } from './neon';
+import { past } from './past';
+import { rain } from './rain';
+import { thermal } from './thermal';
+import { vanish } from './vanish';
 
 /** Every effect, in the order of the menu. */
-export const EFFECTS: readonly EffectKind[] = [indigo];
+export const EFFECTS: readonly EffectKind[] = [manga, neon, thermal, vanish, past, rain, indigo];
+
+export const effectById = (id: string | null) => EFFECTS.find((kind) => kind.id === id);

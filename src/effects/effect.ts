@@ -6,10 +6,8 @@ import type { Tracking } from '../tracking/types';
 export interface EffectFrame {
   view: FrameView;
   tracking: Tracking;
-  /** Seconds since the app started. */
+  /** Seconds. */
   time: number;
-  /** Changes whenever a new camera picture arrives. */
-  picture: number;
 }
 
 export type TextureBinding = [texture: WebGLTexture | null, target?: number];
@@ -20,6 +18,8 @@ export interface Effect {
    * may also define `vec4 spill(vec2 at)` to draw outside the window.
    */
   readonly shader: string;
+  /** Called for every new picture, even while the window is shut. */
+  learn?(frame: EffectFrame): void;
   /** Extra drawing before the window itself, if the effect needs any. */
   prepare?(frame: EffectFrame): void;
   uniforms?(frame: EffectFrame): Record<string, UniformValue | undefined>;

@@ -16,6 +16,9 @@ export class Stage {
   /** Where the person is: white on the person, black elsewhere. */
   readonly person: WebGLTexture;
   hasPerson = false;
+  private personOf = 0;
+  /** Goes up by one with every new picture on show. */
+  picture = 0;
   aspect = 16 / 9;
   mirror = true;
   /** The part of the picture on show: x, y, width and height in picture space. */
@@ -27,6 +30,7 @@ export class Stage {
   private readonly made = new Map<string, { effect: Effect; program: Program }>();
   private pulse = 0;
   private last = 0;
+  private learnt = 0;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', {
@@ -65,12 +69,19 @@ export class Stage {
 
   show(slot: Slot) {
     this.shown = slot;
+    this.picture++;
   }
 
-  /** Takes a new outline of the person: a picture, or one byte per pixel. */
+  /** Does the outline of the person belong to this very picture? */
+  get personIsFresh() {
+    return this.hasPerson && this.personOf === this.picture;
+  }
+
+  /** Takes the outline of the person on show: a picture, or one byte per pixel. */
   setPerson(mask: TexImageSource | { data: Uint8Array; width: number; height: number } | null) {
     const { gl } = this;
     this.hasPerson = mask !== null;
+    this.personOf = this.picture;
     if (!mask) return;
     gl.bindTexture(gl.TEXTURE_2D, this.person);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -121,6 +132,11 @@ export class Stage {
     return entry;
   }
 
+  /** Has the graphics chip finished building this effect? Never waits. */
+  isReady(kind: EffectKind) {
+    return this.effect(kind).program.isBuilt;
+  }
+
   render(kind: EffectKind, frame: EffectFrame) {
     const { gl, canvas } = this;
     const { view, tracking, time } = frame;
@@ -132,6 +148,8 @@ export class Stage {
 
     gl.disable(gl.BLEND);
     this.fingers.draw(tracking.hands, this, canvas.width / 2, canvas.height / 2);
+    if (this.learnt !== this.picture) effect.learn?.(frame);
+    this.learnt = this.picture;
     if (view.openness > 0) effect.prepare?.(frame);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

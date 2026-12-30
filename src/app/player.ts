@@ -15,13 +15,15 @@ export class Player {
   onFrame: (view: FrameView, time: number) => void = () => {};
 
   private source: Source | null = null;
+  /** The effect that was asked for. The old one stays until it is built. */
+  private next: EffectKind;
   private moment = NOTHING;
-  private picture = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
     private kind: EffectKind,
   ) {
+    this.next = kind;
     this.stage = new Stage(canvas);
     const next = (now: number) => {
       this.draw(now / 1000);
@@ -31,11 +33,11 @@ export class Player {
   }
 
   get effect() {
-    return this.kind;
+    return this.next;
   }
 
   set effect(kind: EffectKind) {
-    this.kind = kind;
+    this.next = kind;
     this.stage.effect(kind);
     this.source?.want(kind.needs);
   }
@@ -49,7 +51,7 @@ export class Player {
     this.source = source;
     this.stage.aspect = source.aspect;
     this.stage.mirror = source.mirror;
-    source.want(this.kind.needs);
+    source.want(this.next.needs);
     this.fit();
   }
 
@@ -63,17 +65,17 @@ export class Player {
 
   private take(moment: Moment) {
     this.moment = moment;
-    this.picture++;
     this.gesture.update(moment.hands, moment.time);
   }
 
   private draw(time: number) {
     const { source, stage, gesture } = this;
     if (!source) return;
+    if (this.kind !== this.next && stage.isReady(this.next)) this.kind = this.next;
     source.tick?.(time);
     const view = gesture.tick(time);
     source.watch(view.phase !== 'searching');
-    stage.render(this.kind, { view, tracking: this.moment, time, picture: this.picture });
+    stage.render(this.kind, { view, tracking: this.moment, time });
     this.onFrame(view, time);
   }
 }

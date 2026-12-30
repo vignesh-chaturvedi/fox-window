@@ -144,9 +144,8 @@ export class Trackers {
   private judge({ count }: Answers['hands']) {
     const { rival } = this;
     if (!rival) return;
-    if (!count) rival.times.pop();
+    if (!count) rival.times.length = 0;
     if (rival.times.length < TRIALS) return;
-    // The first look includes building shaders, so the middle value decides.
     if (rival.pace < this.helpers.get('hands')!.pace * CLEARLY_FASTER) this.promote();
     else {
       rival.end();

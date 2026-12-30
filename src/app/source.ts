@@ -20,7 +20,7 @@ export interface Source {
   tick?(time: number): void;
   /** Tells the source what the current effect needs, besides hands. */
   want(needs: EffectKind['needs']): void;
-  /** Are two hands up? Then it is worth looking for the rest. */
-  watch(handsUp: boolean): void;
+  /** Are two hands up, or is a window open? If not, only hands matter. */
+  watch(active: boolean): void;
   stop(): void;
 }

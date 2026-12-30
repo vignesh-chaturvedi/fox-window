@@ -13,8 +13,8 @@ const UNTRACKED: Slot = 2;
 /**
  * The camera, joined with the trackers.
  *
- * While hands are in view, a picture is held back until its own result is
- * ready, so the window sits exactly on the fingertips. With no hands in view
+ * While hands are in view or a window is open, a picture is held back until its
+ * own result is ready, so the window sits exactly on the fingertips. Otherwise
  * there is nothing to line up, and every picture is shown at once.
  */
 export class LiveSource implements Source {
@@ -22,6 +22,7 @@ export class LiveSource implements Source {
   readonly mirror: boolean;
   private readonly unhook: () => void;
   private locked = false;
+  private active = false;
   private tracked: Slot = 0;
   private count = 0;
   private face: Face | null = null;
@@ -48,8 +49,9 @@ export class LiveSource implements Source {
     if (!needs.includes('person')) this.stage.setPerson(null);
   }
 
-  watch(handsUp: boolean) {
-    this.trackers.handsOnly = !handsUp;
+  watch(active: boolean) {
+    this.active = active;
+    this.trackers.handsOnly = !active;
   }
 
   stop() {
@@ -81,7 +83,7 @@ export class LiveSource implements Source {
   private seen({ time, hands, face, person }: Seen) {
     const { stage, aspect, mirror } = this;
     const found = hands ? toHands(hands, aspect, mirror) : [];
-    this.locked = found.length > 0;
+    this.locked = found.length > 0 || this.active;
     if (this.locked) stage.show(this.tracked);
     // A tracker that skipped this picture leaves its last answer in place.
     if (face !== undefined) this.face = toFace(face, aspect, mirror);

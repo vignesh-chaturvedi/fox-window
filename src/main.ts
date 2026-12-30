@@ -2,7 +2,7 @@ import { DemoSource } from './app/demo';
 import { LiveSource } from './app/live';
 import { Player } from './app/player';
 import { CameraError, openCamera, type CameraProblem } from './camera';
-import { EFFECTS } from './effects';
+import { EFFECTS, effectById } from './effects';
 import { Trackers } from './tracking/trackers';
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -15,7 +15,8 @@ const SORRY: Record<CameraProblem, string> = {
   unknown: 'The camera did not start. Try again.',
 };
 
-const player = new Player(find<HTMLCanvasElement>('stage'), EFFECTS[0]!);
+const asked = new URLSearchParams(location.search).get('effect');
+const player = new Player(find<HTMLCanvasElement>('stage'), effectById(asked) ?? EFFECTS[0]!);
 player.use((stage, give) => new DemoSource(stage, give));
 
 const [welcome, open, note] = [find('welcome'), find<HTMLButtonElement>('open'), find('note')];
@@ -35,4 +36,4 @@ open.addEventListener('click', async () => {
 });
 
 // Lets tests look inside.
-if (import.meta.env.DEV) Object.assign(window, { player, trackers: () => trackers });
+if (import.meta.env.DEV) Object.assign(window, { player, trackers: () => trackers, EFFECTS });

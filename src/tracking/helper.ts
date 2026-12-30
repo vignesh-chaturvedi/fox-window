@@ -12,6 +12,8 @@ export class Helper {
   state: 'loading' | 'idle' | 'busy' | 'failed' = 'loading';
   /** Milliseconds for each of the last few looks, newest last. */
   readonly times: number[] = [];
+  /** The first look is always slower, so its time says nothing. */
+  private warm = false;
   onAnswer: (id: number, answer: Answers[TrackerKind], ms: number) => void = () => {};
   onChange: () => void = () => {};
   private readonly worker: Worker;
@@ -25,7 +27,8 @@ export class Helper {
       if (data.type === 'failed') return this.fail(data.reason);
       this.state = 'idle';
       if (data.type === 'ready') return this.onChange();
-      this.times.push(data.ms);
+      if (this.warm) this.times.push(data.ms);
+      this.warm = true;
       if (this.times.length > 24) this.times.shift();
       this.onAnswer(data.id, data.answer, data.ms);
     };
@@ -39,9 +42,9 @@ export class Helper {
     this.send({ type: 'look', id, time, picture }, [picture]);
   }
 
-  /** Middle value of the recent times, or 0 before there are any. */
+  /** Middle value of the recent times, or 0 before there are enough. */
   get pace() {
-    return this.times.toSorted((a, b) => a - b)[this.times.length >> 1] ?? 0;
+    return this.times.length < 3 ? 0 : this.times.toSorted((a, b) => a - b)[this.times.length >> 1]!;
   }
 
   /** MediaPipe can crash when it is asked to close, so the worker just ends. */

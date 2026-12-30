@@ -20,7 +20,9 @@ const flatten = (lists: (NormalizedLandmark | Landmark)[][]) => {
   return flat;
 };
 
-type Look = (picture: Picture, time: number) => Answers[TrackerKind];
+const MASK_WIDTH = 320;
+
+type Look = (picture: Picture | OffscreenCanvas, time: number) => Answers[TrackerKind];
 
 const start: Record<TrackerKind, (options: ReturnType<typeof common>) => Promise<Look>> = {
   async hands(options) {
@@ -54,12 +56,24 @@ const start: Record<TrackerKind, (options: ReturnType<typeof common>) => Promise
   },
   async person(options) {
     const task = await ImageSegmenter.createFromOptions(files, { ...options, outputConfidenceMasks: true, outputCategoryMask: false });
+    // The mask comes back as large as the picture, but the network only sees
+    // 256 by 256 pixels. A small picture saves a lot of copying.
+    const small = new OffscreenCanvas(MASK_WIDTH, MASK_WIDTH);
+    const ctx = small.getContext('2d', { alpha: false })!;
     return (picture, time) => {
+      const [w, h] = 'displayWidth' in picture ? [picture.displayWidth, picture.displayHeight] : [picture.width, picture.height];
+      const height = Math.round((MASK_WIDTH * h) / w);
+      if (small.height !== height) small.height = height;
+      ctx.drawImage(picture, 0, 0, MASK_WIDTH, height);
       let answer: Answers['person'] = null;
-      task.segmentForVideo(picture, time, ({ confidenceMasks }) => {
-        const mask = confidenceMasks?.at(-1);
+      task.segmentForVideo(small, time, ({ confidenceMasks }) => {
         // The mask is only valid inside this callback, so copy it.
-        if (mask) answer = { data: Uint8Array.from(mask.getAsFloat32Array(), (v) => v * 255), width: mask.width, height: mask.height };
+        const mask = confidenceMasks?.at(-1);
+        if (!mask) return;
+        const sure = mask.getAsFloat32Array();
+        const data = new Uint8Array(sure.length);
+        for (let i = 0; i < sure.length; i++) data[i] = sure[i]! * 255;
+        answer = { data, width: mask.width, height: mask.height };
       });
       return answer;
     };
@@ -80,6 +94,11 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   try {
     if (data.type === 'start') {
       look = await start[data.kind](common(data.model, data.processor));
+      // The first look also builds whatever is left to build, which can take a
+      // quarter of a second. Better now, on an empty picture, than in the show.
+      const nothing = new OffscreenCanvas(320, 180);
+      nothing.getContext('2d');
+      look(nothing, clock);
       post({ type: 'ready' });
       return;
     }

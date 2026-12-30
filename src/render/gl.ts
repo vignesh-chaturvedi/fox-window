@@ -39,6 +39,13 @@ export class Program {
     this.handle = program;
   }
 
+  /** Can it be used without waiting for the driver? */
+  get isBuilt(): boolean {
+    const { gl, handle } = this;
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
+    return this.ready || !parallel || Boolean(gl.getProgramParameter(handle, parallel.COMPLETION_STATUS_KHR));
+  }
+
   /** Checks the result and looks up uniforms. Waits for the driver if it must. */
   private ready = false;
   private finish() {
@@ -148,8 +155,11 @@ export class Target {
     private readonly gl: GL,
     private readonly format: number = gl.RGBA8,
     filter: number = gl.LINEAR,
+    /** Keep smaller copies too. Make them with `generateMipmap`. */
+    private readonly shrinks = false,
   ) {
     this.texture = makeTexture(gl, { filter });
+    if (shrinks) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     this.buffer = gl.createFramebuffer()!;
   }
 
@@ -162,6 +172,7 @@ export class Target {
     const [layout, type] = LAYOUTS(gl)[this.format]!;
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, this.format, w, h, 0, layout, type, null);
+    if (this.shrinks) gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.buffer);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.texture, 0);
     return this;
