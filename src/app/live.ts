@@ -1,0 +1,97 @@
+import { eachPicture, type Camera } from '../camera';
+import type { EffectKind } from '../effects/effect';
+import type { Slot, Stage } from '../render/stage';
+import type { Picture } from '../tracking/messages';
+import { toBody, toFace, toHands } from '../tracking/picture-space';
+import type { Seen, Trackers } from '../tracking/trackers';
+import type { Body, Face } from '../tracking/types';
+import type { Moment, Source } from './source';
+
+/** For pictures that nobody tracks. The other two take turns being tracked. */
+const UNTRACKED: Slot = 2;
+
+/**
+ * The camera, joined with the trackers.
+ *
+ * While hands are in view, a picture is held back until its own result is
+ * ready, so the window sits exactly on the fingertips. With no hands in view
+ * there is nothing to line up, and every picture is shown at once.
+ */
+export class LiveSource implements Source {
+  readonly aspect: number;
+  readonly mirror: boolean;
+  private readonly unhook: () => void;
+  private locked = false;
+  private tracked: Slot = 0;
+  private count = 0;
+  private face: Face | null = null;
+  private body: Body | null = null;
+
+  constructor(
+    private readonly stage: Stage,
+    private readonly camera: Camera,
+    private readonly trackers: Trackers,
+    private readonly give: (moment: Moment) => void,
+  ) {
+    const { video, facesYou } = camera;
+    this.aspect = video.videoWidth / video.videoHeight;
+    this.mirror = facesYou;
+    trackers.onSeen = (seen) => this.seen(seen);
+    trackers.onBody = (body) => (this.body = toBody(body, this.aspect, this.mirror));
+    this.unhook = eachPicture(video, () => void this.look());
+  }
+
+  want(needs: EffectKind['needs']) {
+    this.trackers.want(needs);
+    if (!needs.includes('face')) this.face = null;
+    if (!needs.includes('body')) this.body = null;
+    if (!needs.includes('person')) this.stage.setPerson(null);
+  }
+
+  watch(handsUp: boolean) {
+    this.trackers.handsOnly = !handsUp;
+  }
+
+  stop() {
+    this.unhook();
+    this.trackers.onSeen = () => {};
+    this.trackers.onBody = () => {};
+    this.camera.stop();
+  }
+
+  private async look() {
+    const { trackers, stage, locked } = this;
+    if (!trackers.free && locked) return;
+    const time = performance.now() / 1000;
+    // One frozen picture for the screen and for every tracker.
+    const picture = await freeze(this.camera.video);
+    if (!trackers.free) {
+      stage.store(UNTRACKED, picture);
+      stage.show(UNTRACKED);
+      picture.close();
+      return;
+    }
+    this.tracked = this.tracked === 0 ? 1 : 0;
+    stage.store(this.tracked, picture);
+    if (!locked) stage.show(this.tracked);
+    await trackers.offer(++this.count, time, () => copy(picture));
+    picture.close();
+  }
+
+  private seen({ time, hands, face, person }: Seen) {
+    const { stage, aspect, mirror } = this;
+    const found = hands ? toHands(hands, aspect, mirror) : [];
+    this.locked = found.length > 0;
+    if (this.locked) stage.show(this.tracked);
+    // A tracker that skipped this picture leaves its last answer in place.
+    if (face !== undefined) this.face = toFace(face, aspect, mirror);
+    if (person) stage.setPerson(person);
+    this.give({ time, hands: found, face: this.face, body: this.body });
+  }
+}
+
+const freeze = (video: HTMLVideoElement): Picture | Promise<Picture> =>
+  'VideoFrame' in window ? new VideoFrame(video) : createImageBitmap(video);
+
+const copy = (picture: Picture): Picture | Promise<Picture> =>
+  'clone' in picture ? picture.clone() : createImageBitmap(picture);

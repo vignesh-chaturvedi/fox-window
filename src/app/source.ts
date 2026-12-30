@@ -1,0 +1,26 @@
+import type { EffectKind } from '../effects/effect';
+import type { Tracking } from '../tracking/types';
+
+/** What was found in the picture that is on the stage right now. */
+export interface Moment extends Tracking {
+  /** Seconds. */
+  time: number;
+}
+
+/**
+ * Where pictures come from: a camera, or the drawn performer. A source puts
+ * each picture on the stage itself and then says what is in it, so the two can
+ * never drift apart.
+ */
+export interface Source {
+  /** Width of its pictures divided by their height. */
+  readonly aspect: number;
+  readonly mirror: boolean;
+  /** Called once per drawn frame, just before drawing. */
+  tick?(time: number): void;
+  /** Tells the source what the current effect needs, besides hands. */
+  want(needs: EffectKind['needs']): void;
+  /** Are two hands up? Then it is worth looking for the rest. */
+  watch(handsUp: boolean): void;
+  stop(): void;
+}

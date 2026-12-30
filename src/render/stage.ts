@@ -1,0 +1,158 @@
+import type { Effect, EffectFrame, EffectKind } from '../effects/effect';
+import commonSource from './common.glsl?raw';
+import { Fingers } from './fingers';
+import { makeTexture, Program, type GL } from './gl';
+import windowSource from './window.glsl?raw';
+
+/** Shared GLSL, for effects that need passes of their own. */
+export const COMMON = commonSource;
+
+/** Camera pictures that can be on the graphics chip at the same time. */
+export type Slot = 0 | 1 | 2;
+
+/** Draws the camera picture and the window on one canvas. */
+export class Stage {
+  readonly gl: GL;
+  /** Where the person is: white on the person, black elsewhere. */
+  readonly person: WebGLTexture;
+  hasPerson = false;
+  aspect = 16 / 9;
+  mirror = true;
+  /** The part of the picture on show: x, y, width and height in picture space. */
+  view: [number, number, number, number] = [0, 0, 16 / 9, 1];
+
+  private readonly slots: [WebGLTexture, WebGLTexture, WebGLTexture];
+  private shown: Slot = 0;
+  private readonly fingers: Fingers;
+  private readonly made = new Map<string, { effect: Effect; program: Program }>();
+  private pulse = 0;
+  private last = 0;
+
+  constructor(readonly canvas: HTMLCanvasElement) {
+    const gl = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      powerPreference: 'high-performance',
+    });
+    if (!gl) throw new Error('This browser has no WebGL2');
+    // Needed to add up bone thickness in half floats.
+    gl.getExtension('EXT_color_buffer_float');
+    gl.getExtension('EXT_color_buffer_half_float');
+    this.gl = gl;
+    const blank = (format: number, layout: number, bytes: number[]) => {
+      const texture = makeTexture(gl);
+      gl.texImage2D(gl.TEXTURE_2D, 0, format, 1, 1, 0, layout, gl.UNSIGNED_BYTE, new Uint8Array(bytes));
+      return texture;
+    };
+    const dark = () => blank(gl.RGBA8, gl.RGBA, [11, 13, 26, 255]);
+    this.slots = [dark(), dark(), dark()];
+    this.person = blank(gl.R8, gl.RED, [255]);
+    this.fingers = new Fingers(gl);
+  }
+
+  /** The camera picture on show. */
+  get video() {
+    return this.slots[this.shown];
+  }
+
+  /** Copies a picture to the graphics chip. It is not seen until `show`. */
+  store(slot: Slot, picture: TexImageSource) {
+    const { gl } = this;
+    gl.bindTexture(gl.TEXTURE_2D, this.slots[slot]);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+  }
+
+  show(slot: Slot) {
+    this.shown = slot;
+  }
+
+  /** Takes a new outline of the person: a picture, or one byte per pixel. */
+  setPerson(mask: TexImageSource | { data: Uint8Array; width: number; height: number } | null) {
+    const { gl } = this;
+    this.hasPerson = mask !== null;
+    if (!mask) return;
+    gl.bindTexture(gl.TEXTURE_2D, this.person);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    if ('data' in mask && mask.data instanceof Uint8Array) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, mask.width, mask.height, 0, gl.RED, gl.UNSIGNED_BYTE, mask.data);
+    } else {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, mask as TexImageSource);
+    }
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+  }
+
+  /** Sets the drawing size, and crops the picture to that shape. */
+  resize(width: number, height: number) {
+    const { canvas } = this;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    const shape = width / height;
+    this.view =
+      shape < this.aspect
+        ? [(this.aspect - shape) / 2, 0, shape, 1]
+        : [0, (1 - this.aspect / shape) / 2, this.aspect, this.aspect / shape];
+  }
+
+  /** Size of one drawn pixel in picture space. */
+  get pixel() {
+    return this.view[3] / this.canvas.height;
+  }
+
+  /** What every shader can ask for. */
+  basics(time: number) {
+    return {
+      uAspect: this.aspect,
+      uMirror: this.mirror ? 1 : 0,
+      uPixel: this.pixel,
+      uTime: time % 1000,
+    };
+  }
+
+  /** Builds an effect the first time it is asked for, so call early to be ready. */
+  effect(kind: EffectKind) {
+    let entry = this.made.get(kind.id);
+    if (!entry) {
+      const effect = kind.create(this.gl, this);
+      const spill = effect.shader.includes('vec4 spill(') ? '' : 'vec4 spill(vec2 at) { return vec4(0); }';
+      entry = { effect, program: new Program(this.gl, `${COMMON}\n${windowSource}\n${effect.shader}\n${spill}`) };
+      this.made.set(kind.id, entry);
+    }
+    return entry;
+  }
+
+  render(kind: EffectKind, frame: EffectFrame) {
+    const { gl, canvas } = this;
+    const { view, tracking, time } = frame;
+    const { effect, program } = this.effect(kind);
+
+    if (view.event === 'opened') this.pulse = 1;
+    this.pulse *= Math.exp(-(time - this.last) / 0.22);
+    this.last = time;
+
+    gl.disable(gl.BLEND);
+    this.fingers.draw(tracking.hands, this, canvas.width / 2, canvas.height / 2);
+    if (view.openness > 0) effect.prepare?.(frame);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    const { from, to, strength } = view.thread;
+    program.use().set({
+      ...this.basics(time),
+      uCorner: view.corners.flatMap(({ x, y }) => [x, y]),
+      uOpen: view.openness,
+      uPulse: this.pulse,
+      uBehind: 1 - view.fullness,
+      uTip: view.tips.length ? view.tips.slice(0, 4).flatMap(({ x, y }) => [x, y]) : undefined,
+      uTips: Math.min(4, view.tips.length),
+      uThread: [from.x, from.y, to.x, to.y],
+      uPull: strength,
+      ...effect.uniforms?.(frame),
+    });
+    program.texture('uVideo', this.video).texture('uHands', this.fingers.texture);
+    for (const [name, [texture, target]] of Object.entries(effect.textures?.(frame) ?? {})) {
+      program.texture(name, texture, target);
+    }
+    program.fill(this.view);
+  }
+}

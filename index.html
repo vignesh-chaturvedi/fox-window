@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fox Window</title>
+    <meta name="description" content="Make a window with your fingers and see what is really there." />
+    <meta name="theme-color" content="#0b0d1a" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <canvas id="stage" aria-label="The camera picture, seen through the window between your hands"></canvas>
+      <section id="welcome">
+        <h1>Fox Window</h1>
+        <p>Make a window with your fingers and see what is really there.</p>
+        <button id="open" type="button">Use my camera</button>
+        <p id="note" role="status">Your video never leaves this device.</p>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

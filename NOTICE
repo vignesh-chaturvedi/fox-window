@@ -1,0 +1,16 @@
+Fox Window
+Copyright 2026 Vignesh Chaturvedi
+
+This project includes work by others:
+
+MediaPipe
+Copyright The MediaPipe Authors
+Licensed under the Apache License, Version 2.0
+https://github.com/google-ai-edge/mediapipe
+  - public/models/hand_landmarker.task
+  - public/models/face_landmarker.task
+  - public/models/pose_landmarker_lite.task
+  - public/models/selfie_segmenter.tflite
+  - src/face/reference-face.ts, generated from canonical_face_model.obj
+
+The full text of the Apache License is at https://www.apache.org/licenses/LICENSE-2.0
