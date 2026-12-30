@@ -78,11 +78,14 @@ export class Stage {
     return this.hasPerson && this.personOf === this.picture;
   }
 
-  /** Takes the outline of the person on show: a picture, or one byte per pixel. */
-  setPerson(mask: TexImageSource | { data: Uint8Array; width: number; height: number } | null) {
+  /**
+   * Takes the outline of the person: a picture, or one byte per pixel. Say so if
+   * it belongs to an older picture than the one on show.
+   */
+  setPerson(mask: TexImageSource | { data: Uint8Array; width: number; height: number } | null, isLate = false) {
     const { gl } = this;
     this.hasPerson = mask !== null;
-    this.personOf = this.picture;
+    this.personOf = isLate ? -1 : this.picture;
     if (!mask) return;
     gl.bindTexture(gl.TEXTURE_2D, this.person);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);

@@ -111,6 +111,48 @@ describe('looking', () => {
     expect(seen).toHaveLength(1);
   });
 
+  it('uses a slow answer late instead of waiting for it, until it is quick again', async () => {
+    const { trackers, seen } = loaded('face');
+    const late: unknown[] = [];
+    trackers.onLate = (one) => late.push(one);
+    let id = 0;
+    const look = async (ms: number) => {
+      await trackers.offer(++id, id / 30, copy);
+      worker('hands CPU').answer(hands(), 20);
+      const waited = !trackers.free;
+      worker('face CPU').answer(face, ms);
+      return waited;
+    };
+    for (let i = 0; i < 6; i++) await look(200);
+    expect(await look(200)).toBe(false);
+    expect(late.at(-1)).toEqual({ face });
+    for (let i = 0; i < 24; i++) await look(12);
+    expect(await look(12)).toBe(true);
+    expect(seen).toHaveLength(id);
+  });
+
+  it('survives a picture that cannot be copied', async () => {
+    const { trackers, seen } = loaded('face');
+    await trackers.offer(1, 0, () => Promise.reject(new Error('gone')));
+    expect(seen).toHaveLength(1);
+    expect(trackers.free).toBe(true);
+  });
+
+  it('lets go of a tracker that stops answering', async () => {
+    const { trackers, seen } = loaded('face');
+    await trackers.offer(1, 0, copy);
+    worker('face CPU').answer(face);
+    trackers.check(2);
+    expect(worker('hands CPU').ended).toBe(false);
+    trackers.check(9);
+    expect(worker('hands CPU').ended).toBe(true);
+    expect(seen).toHaveLength(1);
+    // The one on the graphics chip carries on, once it is done with this picture.
+    expect(trackers.paces[0]).toMatchObject({ processor: 'GPU' });
+    worker('hands GPU').answer(hands());
+    expect(trackers.free).toBe(true);
+  });
+
   it('does not wait for a tracker that broke', async () => {
     const { trackers, seen } = loaded('face');
     await trackers.offer(1, 0, copy);

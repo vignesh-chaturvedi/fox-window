@@ -41,6 +41,7 @@ export class LiveSource implements Source {
     this.mirror = facesYou;
     trackers.onSeen = (seen) => this.seen(seen);
     trackers.onBody = (body) => (this.body = toBody(body, this.aspect, this.mirror));
+    trackers.onLate = (late) => this.learn(late, true);
     this.unhook = eachPicture(video, () => void this.look());
   }
 
@@ -61,16 +62,18 @@ export class LiveSource implements Source {
     this.unhook();
     this.trackers.onSeen = () => {};
     this.trackers.onBody = () => {};
+    this.trackers.onLate = () => {};
     this.camera.stop();
   }
 
   private async look() {
     const { trackers, stage, locked } = this;
+    const time = performance.now() / 1000;
+    trackers.check(time);
     if (!trackers.free && locked) {
       this.missed = true;
       return;
     }
-    const time = performance.now() / 1000;
     // One frozen picture for the screen and for every tracker.
     const picture = await freeze(this.camera.video);
     if (!trackers.free) {
@@ -86,14 +89,19 @@ export class LiveSource implements Source {
     picture.close();
   }
 
-  private seen({ time, hands, face, person }: Seen) {
+  /** A tracker that skipped a picture leaves its last answer in place. */
+  private learn({ face, person }: Pick<Seen, 'face' | 'person'>, isLate = false) {
+    if (face !== undefined) this.face = toFace(face, this.aspect, this.mirror);
+    if (person) this.stage.setPerson(person, isLate);
+  }
+
+  private seen(seen: Seen) {
     const { stage, aspect, mirror } = this;
+    const { time, hands } = seen;
     const found = hands ? toHands(hands, aspect, mirror) : [];
     this.locked = found.length > 0 || this.active;
     if (this.locked) stage.show(this.tracked);
-    // A tracker that skipped this picture leaves its last answer in place.
-    if (face !== undefined) this.face = toFace(face, aspect, mirror);
-    if (person) stage.setPerson(person);
+    this.learn(seen);
     this.give({ time, hands: found, face: this.face, body: this.body });
     // Waiting for the next picture would waste most of a camera frame.
     if (this.missed) {

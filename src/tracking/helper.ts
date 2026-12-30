@@ -24,7 +24,7 @@ export class Helper {
   ) {
     this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: `${kind} ${processor}` });
     this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
-      if (data.type === 'failed') return this.fail(data.reason);
+      if (data.type === 'failed') return this.giveUp(data.reason);
       this.state = 'idle';
       if (data.type === 'ready') return this.onChange();
       if (this.warm) this.times.push(data.ms);
@@ -32,7 +32,7 @@ export class Helper {
       if (this.times.length > 24) this.times.shift();
       this.onAnswer(data.id, data.answer, data.ms);
     };
-    this.worker.onerror = (event) => this.fail(event.message);
+    this.worker.onerror = (event) => this.giveUp(event.message);
     this.send({ type: 'start', kind, processor, model: new URL(MODELS[kind], document.baseURI).href });
   }
 
@@ -53,7 +53,8 @@ export class Helper {
     this.worker.terminate();
   }
 
-  private fail(reason: string) {
+  /** Ends it for good, and says so. */
+  giveUp(reason: string) {
     if (this.state === 'failed') return;
     console.warn(`The ${this.kind} tracker stopped (${this.processor}): ${reason}`);
     this.end();

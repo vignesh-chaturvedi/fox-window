@@ -27,6 +27,8 @@ type Extra = Exclude<TrackerKind, 'hands'>;
 /** Looks from the graphics chip must beat the processor by this much to win. */
 const CLEARLY_FASTER = 0.92;
 const TRIALS = 6;
+/** Seconds without an answer after which a tracker counts as broken. */
+const STUCK = 8;
 
 /**
  * Runs the trackers side by side and gives back one combined answer per
@@ -36,6 +38,8 @@ export class Trackers {
   /** Called when every tracker that looked at a picture has answered. */
   onSeen: (seen: Seen) => void = () => {};
   onBody: (body: Answers['body']) => void = () => {};
+  /** Called with an answer that was too slow to be waited for. */
+  onLate: (late: Pick<Seen, 'face' | 'person'>) => void = () => {};
   /** Called when a tracker becomes ready or gives up. */
   onChange: () => void = () => {};
   /** With no hands up there is no window, so the other trackers can rest. */
@@ -121,11 +125,10 @@ export class Trackers {
     };
     for (const kind of ['face', 'person'] as const) {
       const helper = wanted(kind);
-      // A tracker that is much slower than the hands is not worth waiting for.
-      if (helper && helper.pace < Math.max(45, hands.pace * 1.5)) {
-        look.waiting.add(kind);
-        team.push(helper);
-      }
+      if (!helper) continue;
+      team.push(helper);
+      // One that is much slower than the hands is asked, but not waited for.
+      if (helper.pace < Math.max(45, hands.pace * 1.5)) look.waiting.add(kind);
     }
     // Shoulders move slowly, so a dozen looks a second are plenty.
     const body = wanted('body');
@@ -136,7 +139,27 @@ export class Trackers {
     const trying = rival !== null && rival !== hands && !this.rivalWon && !this.spareGraphics;
     if (trying && rival.state === 'idle') team.push(rival);
     for (const helper of team) helper.state = 'busy';
-    await Promise.all(team.map(async (helper) => helper.look(id, time, await copy())));
+    await Promise.all(
+      team.map(async (helper) => {
+        try {
+          helper.look(id, time, await copy());
+        } catch {
+          // No copy of this picture could be made. The next one will do.
+          helper.state = 'idle';
+          if (helper.kind !== 'hands' || helper === hands) this.settle(helper.kind);
+        }
+      }),
+    );
+  }
+
+  /** Call with every camera picture. Lets go of trackers that stopped answering. */
+  check(time: number) {
+    const { look } = this;
+    if (!look || time - look.seen.time < STUCK) return;
+    for (const kind of look.waiting) {
+      const helper = kind === 'hands' ? look.hands : this.extras.get(kind as Extra);
+      helper?.giveUp('no answer');
+    }
   }
 
   end() {
@@ -156,10 +179,10 @@ export class Trackers {
     helper.onAnswer = (id, answer) => {
       if (kind === 'body') return this.onBody(answer as Answers['body']);
       const { look } = this;
-      if (look?.seen.id === id && (kind !== 'hands' || helper === look.hands)) {
+      if (look?.waiting.has(kind) && look.seen.id === id && (kind !== 'hands' || helper === look.hands)) {
         Object.assign(look.seen, { [kind]: answer });
         this.settle(kind);
-      }
+      } else if (kind !== 'hands') this.onLate({ [kind]: answer });
       if (helper === this.rival && !this.rivalWon) this.judge(answer as Answers['hands']);
     };
     return helper;
