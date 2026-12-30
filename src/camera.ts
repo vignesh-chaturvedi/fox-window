@@ -35,8 +35,8 @@ export const openCamera = async (id?: string): Promise<Camera> => {
       audio: false,
       video: {
         ...(id ? { deviceId: { exact: id } } : { facingMode: 'user' }),
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
         frameRate: { ideal: 30, max: 60 },
       },
     });

@@ -1,7 +1,8 @@
 import type { Effect, EffectFrame, EffectKind } from '../effects/effect';
 import commonSource from './common.glsl?raw';
-import { Fingers } from './fingers';
 import { makeTexture, Program, type GL } from './gl';
+import { drawHud, type Marks } from './hud';
+import { Ink } from './ink';
 import windowSource from './window.glsl?raw';
 
 /** Shared GLSL, for effects that need passes of their own. */
@@ -28,8 +29,14 @@ export class Stage {
 
   private readonly slots: [WebGLTexture, WebGLTexture, WebGLTexture];
   private shown: Slot = 0;
-  private readonly fingers: Fingers;
+  private readonly ink: Ink;
+  /** Which points and lines to draw over the picture. */
+  marks: Marks = 'all';
+  /** Write the effect's name on the window? */
+  named = true;
   private readonly made = new Map<string, { effect: Effect; program: Program }>();
+  /** Pixels across the camera picture. */
+  private pictureWidth = 1920;
   private pulse = 0;
   private last = 0;
   private learnt = 0;
@@ -53,7 +60,7 @@ export class Stage {
     const dark = () => blank(gl.RGBA8, gl.RGBA, [11, 13, 26, 255]);
     this.slots = [dark(), dark(), dark()];
     this.person = blank(gl.R8, gl.RED, [255]);
-    this.fingers = new Fingers(gl);
+    this.ink = new Ink(gl);
   }
 
   /** The camera picture on show. */
@@ -64,6 +71,7 @@ export class Stage {
   /** Copies a picture to the graphics chip. It is not seen until `show`. */
   store(slot: Slot, picture: TexImageSource) {
     const { gl } = this;
+    this.pictureWidth = 'displayWidth' in picture ? picture.displayWidth : (picture as HTMLCanvasElement).width;
     gl.bindTexture(gl.TEXTURE_2D, this.slots[slot]);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, picture);
   }
@@ -143,7 +151,7 @@ export class Stage {
     return this.effect(kind).program.isBuilt;
   }
 
-  /** Makes the edge of the window flash, as it does when one opens. */
+  /** Makes the window flash, as it does when one opens. */
   flash(strength = 1) {
     this.pulse = Math.max(this.pulse, strength);
   }
@@ -159,38 +167,35 @@ export class Stage {
 
   render(kind: EffectKind, frame: EffectFrame) {
     const { gl, canvas } = this;
-    const { view, tracking, time } = frame;
+    const { view, time } = frame;
     const { effect, program } = this.effect(kind);
 
     if (view.event === 'opened') this.flash();
-    this.pulse *= Math.exp(-(time - this.last) / 0.22);
+    this.pulse *= Math.exp(-(time - this.last) / 0.06);
     this.last = time;
 
     gl.disable(gl.BLEND);
-    this.fingers.draw(tracking.hands, this, canvas.width / 2, canvas.height / 2);
     if (this.learnt !== this.picture) effect.learn?.(frame);
     this.learnt = this.picture;
     if (view.openness > 0) effect.prepare?.(frame);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    const { from, to, strength } = view.thread;
     program.use().set({
       ...this.basics(time),
       uCorner: view.corners.flatMap(({ x, y }) => [x, y]),
       uOpen: view.openness,
-      uPulse: this.pulse,
-      uBehind: 1 - view.fullness,
-      uTip: view.tips.length ? view.tips.slice(0, 4).flatMap(({ x, y }) => [x, y]) : undefined,
-      uTips: Math.min(4, view.tips.length),
-      uThread: [from.x, from.y, to.x, to.y],
-      uPull: strength,
+      uFlash: this.pulse > 0.01 ? this.pulse : 0,
+      uSharpen: 0.35,
+      uTexel: [this.aspect / this.pictureWidth, this.aspect / this.pictureWidth],
       ...effect.uniforms?.(frame),
     });
-    program.texture('uVideo', this.video).texture('uHands', this.fingers.texture);
+    program.texture('uVideo', this.video);
     for (const [name, [texture, target]] of Object.entries(effect.textures?.(frame) ?? {})) {
       program.texture(name, texture, target);
     }
     program.fill(this.view);
+    this.ink.begin(canvas.width, canvas.height, this.view);
+    drawHud(this.ink, { view, marks: this.marks, label: this.named ? kind.name.toUpperCase() : '' });
   }
 }

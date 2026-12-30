@@ -2,6 +2,7 @@ import './same-origin';
 import { FaceLandmarker, HandLandmarker, ImageSegmenter, PoseLandmarker, type NormalizedLandmark, type Landmark } from '@mediapipe/tasks-vision';
 import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_module_internal.js?url';
 import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url';
+import { MOODS } from './types';
 import type { Answers, FromWorker, Picture, Processor, ToWorker, TrackerKind } from './messages';
 
 const absolute = (path: string) => new URL(path, self.location.href).href;
@@ -26,7 +27,16 @@ type Look = (picture: Picture | OffscreenCanvas, time: number) => Answers[Tracke
 
 const start: Record<TrackerKind, (options: ReturnType<typeof common>) => Promise<Look>> = {
   async hands(options) {
-    const task = await HandLandmarker.createFromOptions(files, { ...options, numHands: 2 });
+    // Hands that frame a face are close to the camera, blurred and partly hidden.
+    // The usual limits of 0.5 miss many of them. The gesture itself is strict
+    // enough to ignore what is not a hand.
+    const task = await HandLandmarker.createFromOptions(files, {
+      ...options,
+      numHands: 2,
+      minHandDetectionConfidence: 0.2,
+      minHandPresenceConfidence: 0.3,
+      minTrackingConfidence: 0.3,
+    });
     return (picture, time) => {
       const { landmarks, worldLandmarks, handedness } = task.detectForVideo(picture, time);
       return {
@@ -39,12 +49,14 @@ const start: Record<TrackerKind, (options: ReturnType<typeof common>) => Promise
     };
   },
   async face(options) {
-    const task = await FaceLandmarker.createFromOptions(files, { ...options, numFaces: 1, outputFacialTransformationMatrixes: true });
+    const task = await FaceLandmarker.createFromOptions(files, { ...options, numFaces: 1, outputFacialTransformationMatrixes: true, outputFaceBlendshapes: true });
     return (picture, time) => {
-      const { faceLandmarks, facialTransformationMatrixes } = task.detectForVideo(picture, time);
+      const { faceLandmarks, facialTransformationMatrixes, faceBlendshapes } = task.detectForVideo(picture, time);
       const [points] = faceLandmarks;
       const [matrix] = facialTransformationMatrixes;
-      return points && matrix ? { points: flatten([points]), matrix: Float32Array.from(matrix.data) } : null;
+      if (!points || !matrix) return null;
+      const scores = new Map(faceBlendshapes[0]?.categories.map(({ categoryName, score }) => [categoryName, score]));
+      return { points: flatten([points]), matrix: Float32Array.from(matrix.data), mood: Float32Array.from(MOODS, (name) => scores.get(name) ?? 0) };
     };
   },
   async body(options) {

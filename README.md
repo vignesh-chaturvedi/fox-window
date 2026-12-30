@@ -33,7 +33,7 @@ The first time you turn the camera on, the page fetches 10 to 20 MB of trackers.
 
 - **The window sits exactly on your fingertips.** Each camera picture waits for its own tracking result before it is shown, so the two can never drift apart.
 - **The page stays at 60 frames a second** on a MacBook Air M2. The trackers for hands, face and body ([MediaPipe](https://github.com/google-ai-edge/mediapipe)) run in workers of their own.
-- **The skull is not a 3D model.** It is sculpted in code and X-rayed ray by ray, so thick bone is bright and thin bone is not. It turns with your head and opens its jaw with yours.
+- **The skeleton is a real one.** Every bone comes from the scans of [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/), an anatomy atlas, and is moved by the points tracked on your face, hands and shoulders. The picture adds up how much bone lies behind each pixel, the way an X-ray does.
 - **The anime face is a real neural network.** [DCT-Net](https://github.com/menyifang/DCT-Net) runs in plain WebGL2 shaders, without a machine learning library. One face takes about 22 ms, spread over several screen refreshes.
 - **Nothing is sent anywhere.** The page and its workers refuse every request to another site.
 

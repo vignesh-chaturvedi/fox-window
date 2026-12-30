@@ -139,7 +139,7 @@ it('starts from nothing after a reset, without an event', () => {
   play(tracker, repeat(20, () => framing(0.6)));
   tracker.reset();
   const view = tracker.tick(1);
-  expect(view).toMatchObject({ phase: 'searching', openness: 0, event: null, tips: [] });
+  expect(view).toMatchObject({ phase: 'searching', openness: 0, event: null, hands: [] });
 });
 
 /** Hands so far apart that the window reaches both sides of the picture. */

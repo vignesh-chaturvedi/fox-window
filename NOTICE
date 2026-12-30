@@ -23,6 +23,14 @@ https://github.com/menyifang/DCT-Net
 
 The full text of the Apache License is in licenses/Apache-2.0.txt.
 
+BodyParts3D
+© The Database Center for Life Science
+Licensed under CC Attribution 4.0 International
+https://dbarchive.biosciencedbc.jp/en/bodyparts3d/
+https://creativecommons.org/licenses/by/4.0/
+  - public/models/skeleton.bin: its bones, simplified, partly rounded, fitted to
+    a reference face and packed, with teeth added (scripts/make-skeleton.mjs)
+
 Shippori Mincho B1
 Copyright 2021 The Shippori Mincho Project Authors
 Licensed under the SIL Open Font License, Version 1.1

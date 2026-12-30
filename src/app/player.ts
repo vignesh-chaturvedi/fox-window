@@ -6,8 +6,12 @@ import type { Moment, Source } from './source';
 
 const NOTHING: Moment = { time: 0, hands: [], face: null, body: null };
 
-/** Pixels along the short side, from best to barely acceptable. */
-const DETAIL = [1080, 810, 600] as const;
+/** Most pixels along the short side. More than any laptop screen shows. */
+const MOST = 1440;
+/** Clips come out in the size that every other video has. */
+const CLIP = 1080;
+/** Shares of the full detail, for devices that cannot keep up. */
+const DETAIL = [1, 0.75, 0.56, 0.42] as const;
 /** Slower than this many seconds per frame is worth fixing. */
 const SLOW = 1 / 45;
 /** Seconds the picture takes to follow the person when its sides are cut off. */
@@ -23,8 +27,7 @@ export class Player {
   readonly gesture = new FrameTracker();
   /** Called after each drawn frame. */
   onFrame: (view: FrameView, time: number) => void = () => {};
-  /** Set while a clip is recorded, when the size must not change. */
-  steady = false;
+  private recording = false;
   /** Set to stop all movement. The last picture stays. */
   paused = false;
 
@@ -61,6 +64,7 @@ export class Player {
       requestAnimationFrame(next);
     };
     requestAnimationFrame(next);
+    addEventListener('resize', () => this.steady || this.fit());
   }
 
   get effect() {
@@ -86,6 +90,15 @@ export class Player {
     if (this.ready === kinds) return;
     this.ready = kinds;
     this.serve();
+  }
+
+  /** Set while a clip is recorded. The size is then fixed, whatever the screen does. */
+  get steady() {
+    return this.recording;
+  }
+  set steady(on: boolean) {
+    this.recording = on;
+    this.fit();
   }
 
   get format() {
@@ -142,7 +155,13 @@ export class Player {
     stage.aspect = source.aspect;
     stage.mirror = source.mirror;
     const shape = Math.min(SHAPES[this.shape], source.aspect);
-    const short = DETAIL[this.detail]!;
+    const { canvas } = stage;
+    // One drawn pixel for every real pixel of the screen, so nothing is scaled.
+    const [wide, tall] = [innerWidth, innerHeight];
+    const shown = Math.min(shape >= 1 ? wide / shape : wide, shape >= 1 ? tall : tall * shape);
+    const full = Math.min(MOST, Math.max(600, Math.round(shown * devicePixelRatio)));
+    const short = this.steady ? CLIP : full * DETAIL[this.detail]!;
+    canvas.style.setProperty('--shape', String(shape));
     const [w, h] = shape >= 1 ? [short * shape, short] : [short, short / shape];
     stage.resize(Math.round(w / 2) * 2, Math.round(h / 2) * 2);
     // Stretching past the edges means the camera's edges, not those of a crop.

@@ -17,7 +17,7 @@ export const makeHand = (wrist: Point, towards: number, spread: number, side: Ha
   [0.95, 1.35, 1.7, 2].forEach((r, i) => (points[5 + i] = at(index, r)));
   points[9] = at(towards, 1);
   points[17] = at(towards + 0.7, 0.85);
-  return { points, world: points.map(({ x, y }) => ({ x: x / 2, y: y / 2, z: 0 })), side, score: 0.9 };
+  return { points, world: points.map(({ x, y }) => ({ x: x / 2, y: y / 2, z: 0 })), depth: points.map(() => 0), side, score: 0.9 };
 };
 
 /** Two hands that face each other around the middle of a 16:9 picture. */

@@ -111,8 +111,15 @@ export class LiveSource implements Source {
   }
 }
 
-const freeze = (video: HTMLVideoElement): Picture | Promise<Picture> =>
-  'VideoFrame' in window ? new VideoFrame(video) : createImageBitmap(video);
+const freeze = (video: HTMLVideoElement): Picture | Promise<Picture> => {
+  if (!('VideoFrame' in window)) return createImageBitmap(video);
+  const frame = new VideoFrame(video);
+  if (frame.codedWidth === frame.displayWidth && frame.codedHeight === frame.displayHeight) return frame;
+  // The camera's own size is not the one we were promised, and the browser
+  // scales on the way to the screen. MediaPipe misses that and only looks at one
+  // corner of such a frame, so it gets a plain picture instead.
+  return createImageBitmap(frame).finally(() => frame.close());
+};
 
 const copy = (picture: Picture): Picture | Promise<Picture> =>
   'clone' in picture ? picture.clone() : createImageBitmap(picture);

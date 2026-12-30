@@ -1,5 +1,5 @@
 import { centre, distance, isSimple, mix, type Point, type Quad } from './geometry';
-import { HAND, measureHand, type Hand, type HandShape } from './hand';
+import { measureHand, type Hand, type HandShape } from './hand';
 import { OneEuro } from './one-euro';
 import { outlineOf, type Grip, type Outline } from './outline';
 
@@ -21,16 +21,19 @@ export const TUNING = {
   duplicate: 0.45,
   /** A hand that jumps further than this in one frame is probably a mistake. */
   leap: 1.6,
-  /** How long the window takes to swing open, shut, and over the whole picture. */
-  openTime: 0.24,
-  closeTime: 0.15,
-  takeoverTime: 0.45,
+  /** How long the window takes to snap open, shut, and over the whole picture. */
+  openTime: 0.18,
+  closeTime: 0.09,
+  takeoverTime: 0.3,
+  /** Points of a hand that was not seen for this long are not shown. */
+  stale: 0.12,
   /** Distance to the side of the picture, as a share of its width. */
   edge: 0.035,
   edgeWhenLost: 0.13,
 } as const;
 
-const SMOOTHING = { minCutoff: 1.5, beta: 5, speedCutoff: 2 };
+/** Steady at rest, and within two pixels of a hand that moves slowly. */
+export const SMOOTHING = { minCutoff: 2.2, beta: 11, speedCutoff: 3 };
 
 /** x, y, width and height in picture space. */
 export type Bounds = readonly [number, number, number, number];
@@ -56,8 +59,8 @@ export interface FrameView {
   fullness: number;
   /** A line of light between two pinched hands, and how strong it is. */
   thread: { from: Point; to: Point; strength: number };
-  /** Thumb and index tips of every visible hand. */
-  tips: Point[];
+  /** Every hand in view, steadied. */
+  hands: Hand[];
   grip: Grip;
   /** What changed since the last look, if anything did. */
   event: FrameEvent | null;
@@ -69,13 +72,15 @@ interface Slot {
   seenAt: number;
   /** The last result was thrown away because it leapt. */
   doubted: boolean;
+  /** Takes the tremble out of its points. */
+  calm: OneEuro;
 }
 type Slots = [Slot | null, Slot | null];
 
 const ORIGIN: Point = { x: 0, y: 0 };
 const ease = (t: number) => t * t * (3 - 2 * t);
-/** Rises to 1, overshoots a little and settles. */
-const spring = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
+/** Almost there at once, then settles. */
+const snap = (t: number) => (t >= 1 ? 1 : 1 - 2 ** (-9 * t));
 const approach = (from: number, to: number, step: number) =>
   from < to ? Math.min(to, from + step) : Math.max(to, from - step);
 
@@ -103,6 +108,14 @@ const spreadTo = (corners: Quad, [x, y, w, h]: Bounds): Quad => {
   return best;
 };
 
+/** Replaces a hand's points by calmer ones, and measures it again. */
+const steady = (slot: Slot, time: number): Slot => {
+  const { points, depth } = slot.hand;
+  const flat = slot.calm.filter(points.flatMap(({ x, y }, i) => [x, y, depth[i]!]), time, slot.shape.palm);
+  const hand = { ...slot.hand, points: points.map((_, i) => ({ x: flat[i * 3]!, y: flat[i * 3 + 1]! })), depth: depth.map((_, i) => flat[i * 3 + 2]!) };
+  return { ...slot, hand, shape: measureHand(hand) };
+};
+
 const away = (slot: Slot | null, next: Slot) =>
   slot ? distance(slot.shape.palmCentre, next.shape.palmCentre) : 0;
 
@@ -112,7 +125,8 @@ export class FrameTracker {
   bounds: Bounds = [0, 0, 16 / 9, 1];
 
   private slots: Slots = [null, null];
-  private hands: readonly Hand[] = [];
+  /** Time of the last tracking result. */
+  private now = 0;
   private outline: Outline | null = null;
   private open = false;
   private full = false;
@@ -121,7 +135,6 @@ export class FrameTracker {
   private event: FrameEvent | null = null;
 
   private corners: Quad = [ORIGIN, ORIGIN, ORIGIN, ORIGIN];
-  private readonly smooth = new OneEuro(8, SMOOTHING);
   private progress = 0;
   private takeover = 0;
   private thread = 0;
@@ -129,7 +142,7 @@ export class FrameTracker {
 
   /** Takes a new tracking result. `time` in seconds. */
   update(hands: readonly Hand[], time: number) {
-    this.hands = hands;
+    this.now = time;
     this.assign(hands, time);
     const [a, b] = this.slots;
     const outline = a && b ? outlineOf(a.hand, b.hand, a.shape, b.shape, this.outline?.grip ?? null) : null;
@@ -142,10 +155,7 @@ export class FrameTracker {
       }
       this.since = Number.NaN;
     } else {
-      const palm = (a!.shape.palm + b!.shape.palm) / 2;
-      const flat = this.smooth.filter(outline.corners.flatMap(({ x, y }) => [x, y]), time, palm);
-      this.corners = [0, 2, 4, 6].map((i) => ({ x: flat[i]!, y: flat[i + 1]! })) as Quad;
-
+      this.corners = outline.corners;
       if (this.held(this.open ? outline.size < TUNING.closeSize : this.framing(outline), time)) {
         if (this.open) this.shut('closed');
         else {
@@ -178,7 +188,7 @@ export class FrameTracker {
     const to = mix(c[1], c[2], 0.5);
     const middle = centre(c);
     const seam = this.outline?.grip === 'director' ? [middle, middle, middle, middle] : [from, to, to, from];
-    const swing = this.open ? spring(this.progress) : ease(this.progress);
+    const swing = this.open ? snap(this.progress) : ease(this.progress);
     let corners = c.map((p, i) => mix(seam[i]!, p, swing)) as Quad;
     if (!isSimple(corners)) corners = c.map((p) => mix(middle, p, swing)) as Quad;
     const fullness = ease(this.takeover);
@@ -195,7 +205,7 @@ export class FrameTracker {
       openness: ease(this.progress),
       fullness,
       thread: { from, to, strength: this.thread },
-      tips: this.hands.flatMap(({ points }) => [points[HAND.thumbTip]!, points[HAND.indexTip]!]),
+      hands: this.slots.flatMap((slot) => (slot && this.now - slot.seenAt < TUNING.stale ? [slot.hand] : [])),
       grip: this.outline?.grip ?? 'stretch',
       event,
     };
@@ -204,13 +214,11 @@ export class FrameTracker {
   /** Forgets everything, because the next picture has nothing to do with the last. */
   reset() {
     this.slots = [null, null];
-    this.hands = [];
     this.outline = null;
     this.open = this.full = false;
     this.since = this.outside = Number.NaN;
     this.progress = this.takeover = this.thread = 0;
     this.event = null;
-    this.smooth.reset();
   }
 
   private shut(event: FrameEvent) {
@@ -263,7 +271,7 @@ export class FrameTracker {
 
   /** Keeps each hand in its own slot, so corners never trade places. */
   private assign(hands: readonly Hand[], time: number) {
-    const found = hands.map((hand): Slot => ({ hand, shape: measureHand(hand), seenAt: time, doubted: false }));
+    const found = hands.map((hand): Slot => ({ hand, shape: measureHand(hand), seenAt: time, doubted: false, calm: new OneEuro(63, SMOOTHING) }));
     if (found.length > 1) {
       const [p, q] = found as [Slot, Slot];
       const apart = distance(p.shape.palmCentre, q.shape.palmCentre);
@@ -295,12 +303,12 @@ export class FrameTracker {
   private trust(old: Slot | null, next: Slot | null, time: number): Slot | null {
     const alive = old && time - old.seenAt <= TUNING.grace ? old : null;
     if (!next) return alive;
-    if (!alive || alive.doubted) return next;
+    if (!alive || alive.doubted) return steady(next, time);
     const frames = Math.max(1, (time - alive.seenAt) * 30);
     const leapt = distance(alive.shape.palmCentre, next.shape.palmCentre) > TUNING.leap * alive.shape.palm * frames;
     const grown = next.shape.palm / alive.shape.palm;
     const doubtful = leapt || grown > 1 + 0.6 * frames || grown < 1 / (1 + 0.6 * frames);
     // One odd result is ignored. Two in a row are believed.
-    return doubtful ? { ...alive, doubted: true } : next;
+    return doubtful ? { ...alive, doubted: true } : steady({ ...next, calm: alive.calm }, time);
   }
 }

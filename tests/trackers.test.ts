@@ -34,7 +34,7 @@ const names = () => PretendWorker.all.map(({ name }) => name);
 const worker = (name: string) => PretendWorker.all.find((one) => one.name === name)!;
 const copy = () => ({}) as Picture;
 const hands = (count = 2) => ({ count, points: new Float32Array(), world: new Float32Array(), sides: [], scores: [] }) as Answers['hands'];
-const face = { points: new Float32Array(3), matrix: new Float32Array(16) };
+const face = { points: new Float32Array(3), matrix: new Float32Array(16), mood: new Float32Array(28) };
 
 /** Trackers that have finished loading. */
 const loaded = (...kinds: ('face' | 'body' | 'person')[]) => {

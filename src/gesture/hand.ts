@@ -22,6 +22,8 @@ export const HAND = {
 export interface Hand {
   /** 21 points in picture space, already mirrored like the picture on screen. */
   points: Point[];
+  /** How far each point is in front of the wrist, in picture heights. */
+  depth: number[];
   /** The same points in metres around the hand's centre, for true angles. */
   world: { x: number; y: number; z: number }[];
   /** The person's own left or right hand. */

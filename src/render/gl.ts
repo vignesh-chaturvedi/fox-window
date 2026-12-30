@@ -185,6 +185,53 @@ export class Target {
   }
 }
 
+/** A target whose edges are drawn with several samples per pixel. */
+export class SmoothTarget extends Target {
+  private readonly many: WebGLFramebuffer;
+  private readonly samples: number;
+  private readonly store: WebGLRenderbuffer;
+
+  constructor(
+    private readonly gl2: GL,
+    private readonly kind: number,
+  ) {
+    super(gl2, kind);
+    this.many = gl2.createFramebuffer()!;
+    this.store = gl2.createRenderbuffer()!;
+    const possible = gl2.getInternalformatParameter(gl2.RENDERBUFFER, kind, gl2.SAMPLES) as Int32Array | null;
+    this.samples = Math.min(4, possible?.[0] ?? 0);
+  }
+
+  override size(width: number, height: number) {
+    const [w, h] = [this.width, this.height];
+    super.size(width, height);
+    if (this.samples && (w !== this.width || h !== this.height)) {
+      const { gl2: gl } = this;
+      gl.bindRenderbuffer(gl.RENDERBUFFER, this.store);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, this.kind, this.width, this.height);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.many);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, this.store);
+    }
+    return this;
+  }
+
+  override bind() {
+    super.bind();
+    if (this.samples) this.gl2.bindFramebuffer(this.gl2.FRAMEBUFFER, this.many);
+    return this;
+  }
+
+  /** Mixes the samples. Call when done drawing, before the texture is used. */
+  resolve() {
+    if (!this.samples) return;
+    const { gl2: gl, width: w, height: h } = this;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.many);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.buffer);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+}
+
 const LAYOUTS = (gl: GL): Record<number, [number, number]> => ({
   [gl.RGBA8]: [gl.RGBA, gl.UNSIGNED_BYTE],
   [gl.R8]: [gl.RED, gl.UNSIGNED_BYTE],

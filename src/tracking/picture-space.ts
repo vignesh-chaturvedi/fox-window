@@ -1,7 +1,7 @@
 import { FACE_POINTS } from '../face/reference-face';
 import type { Hand } from '../gesture/hand';
 import type { Answers } from './messages';
-import type { Body, Face } from './types';
+import { MOODS, type Body, type Face, type Mood } from './types';
 
 /**
  * Trackers look at the camera's own picture. People expect a mirror. These
@@ -20,6 +20,8 @@ export const toHands = ({ count, points, world, sides, scores }: Answers['hands'
       });
     return {
       points: each(points, (x, y) => ({ x: flip(x, aspect, mirror), y })),
+      // MediaPipe counts depth away from the camera, on the scale of the width.
+      depth: each(points, (_x, _y, z) => -z * aspect),
       world: each(world, (x, y, z) => ({ x: mirror ? -x : x, y, z })),
       side: sides[hand] ?? 'right',
       score: scores[hand] ?? 0,
@@ -50,9 +52,11 @@ const TWINS = (() => {
   return twins;
 })();
 
+const other = (name: string) => (name.endsWith('Left') ? name.replace('Left', 'Right') : name.replace('Right', 'Left'));
+
 export const toFace = (answer: Answers['face'], aspect: number, mirror: boolean): Face | null => {
   if (!answer) return null;
-  const { points: raw, matrix: rawMatrix } = answer;
+  const { points: raw, matrix: rawMatrix, mood: scores } = answer;
   const points = new Float32Array(raw.length);
   for (let i = 0; i < raw.length / 3; i++) {
     const from = (mirror ? TWINS[i]! : i) * 3;
@@ -63,7 +67,9 @@ export const toFace = (answer: Answers['face'], aspect: number, mirror: boolean)
   const matrix = Float32Array.from(rawMatrix);
   // Mirror both the camera's x and the face's own x, so it stays a rotation.
   if (mirror) for (const i of [1, 2, 4, 8, 12]) matrix[i] = -matrix[i]!;
-  return { points, matrix };
+  // The eye that closes on the left of the picture is the other one in a mirror.
+  const mood = Object.fromEntries(MOODS.map((name) => [name, scores[MOODS.indexOf((mirror ? other(name) : name) as typeof name)]!])) as Mood;
+  return { points, matrix, mood };
 };
 
 export const toBody = (answer: Answers['body'], aspect: number, mirror: boolean): Body | null => {

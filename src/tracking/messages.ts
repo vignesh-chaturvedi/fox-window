@@ -13,7 +13,8 @@ export interface Answers {
     sides: ('left' | 'right')[];
     scores: number[];
   };
-  face: { points: Float32Array; matrix: Float32Array } | null;
+  /** `mood` follows the order of MOODS. */
+  face: { points: Float32Array; matrix: Float32Array; mood: Float32Array } | null;
   body: { points: Float32Array; visible: Float32Array } | null;
   /** One byte per pixel, 255 on the person. */
   person: { data: Uint8Array; width: number; height: number } | null;

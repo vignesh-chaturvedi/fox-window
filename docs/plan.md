@@ -15,7 +15,7 @@ The name comes from Japanese folklore. A *kitsune no mado*, or fox's window, is 
 | Hands on the GPU, everything else on the CPU | Measured: face tracking is just as fast on the CPU, starts sooner, and leaves the GPU free for drawing. |
 | Draw the frame that was tracked, not the newest one | The window then sits exactly on the fingertips, however fast they move. The price is about one camera frame of delay. |
 | Refuse every request to another site | MediaPipe reports usage to Google about once a minute. No pictures, but still not something this page should do. |
-| The skull is sculpted in code | No model file and no asset licence. It is baked into a 3D texture at start-up and X-rayed ray by ray, so thick bone is bright and thin bone is not. |
+| Real bones for the X-ray | From the BodyParts3D atlas, which is free to use with credit. A first version sculpted the skull in code, and it looked soft next to real anatomy. |
 | DCT-Net for anime | The only model found with real anime faces and a permissive licence on both code and weights. |
 | Our own WebGL2 code to run that network | It is only 18 convolutions. This saves an 11 MB runtime, works without WebGPU, and lets the work be spread over several screen refreshes. One face takes 22 ms of graphics time on an M2. |
 

@@ -1,7 +1,7 @@
 import { FACE_POINTS } from '../face/reference-face';
 import type { Point } from '../gesture/geometry';
 import type { Hand } from '../gesture/hand';
-import { HALF_VIEW, type Body, type Face, type Tracking } from '../tracking/types';
+import { HALF_VIEW, MOODS, type Body, type Face, type Mood, type Tracking } from '../tracking/types';
 
 /**
  * A drawn person who makes the gesture, for visitors without a camera and for
@@ -39,6 +39,8 @@ const elbowOf = (shoulder: Point, wrist: Point, side: -1 | 1): Point => ({
   x: (shoulder.x + wrist.x) / 2 + side * 0.2,
   y: Math.max(wrist.y, shoulder.y) + 0.1,
 });
+
+const CALM = Object.fromEntries(MOODS.map((name) => [name, 0])) as Mood;
 
 /** How far the head is from the camera, in centimetres. */
 const DISTANCE = -43;
@@ -142,7 +144,7 @@ export class Performer {
       put(start, [x + gaze, 2.6, 3.9]);
       [[0.6, 0], [0, 0.6], [-0.6, 0], [0, -0.6]].forEach(([dx, dy], k) => put(start + 1 + k, [x + gaze + dx!, 2.6 + dy!, 3.85]));
     });
-    return { points, matrix };
+    return { points, matrix, mood: { ...CALM, jawOpen: mouth * 0.8, eyeBlinkLeft: lids, eyeBlinkRight: lids } };
   }
 
   private hand(side: -1 | 1, at: Point, width: number, tilt: number, stretch: number, time: number): Hand {
@@ -160,7 +162,7 @@ export class Performer {
       y: edge.y + ((f - grip[0]!) * forward.y + (d - grip[1]!) * down.y) * palm,
     }));
     const world = local.map(([f, d, z]) => ({ x: f * 0.095, y: d * 0.095, z: z * 0.095 }));
-    return { points, world, side: side < 0 ? 'left' : 'right', score: 0.98 };
+    return { points, world, depth: local.map(([, , z]) => -z * palm), side: side < 0 ? 'left' : 'right', score: 0.98 };
   }
 
   private body(time: number, hands: Hand[]): Body {

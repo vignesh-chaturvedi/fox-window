@@ -3,7 +3,7 @@ import { Performer } from '../src/demo/performer';
 import { invert, measureFace } from '../src/effects/xray/fit';
 import { FACE_POINTS } from '../src/face/reference-face';
 import { toFace, toHands } from '../src/tracking/picture-space';
-import { HALF_VIEW, type Face } from '../src/tracking/types';
+import { HALF_VIEW, MOODS, type Face } from '../src/tracking/types';
 
 const ASPECT = 16 / 9;
 const performer = new Performer(ASPECT);
@@ -13,7 +13,8 @@ const OPEN = performer.pose(0).mouth;
 const widest = Array.from({ length: 200 }, (_, i) => i / 30).toSorted((a, b) => performer.pose(b).mouth - performer.pose(a).mouth)[0]!;
 
 /** The same face as a tracker would report it: from 0 to 1, z over the width. */
-const asAnswer = ({ points, matrix }: Face) => ({
+const asAnswer = ({ points, matrix, mood }: Face) => ({
+  mood: Float32Array.from(MOODS, (name) => mood[name]),
   points: Float32Array.from(points, (v, i) => (i % 3 === 1 ? v : v / ASPECT)),
   matrix: Float32Array.from(matrix),
 });
@@ -55,6 +56,12 @@ describe('a face in a mirror', () => {
     expect(determinant).toBeGreaterThan(0.5);
   });
 
+  it('closes the eye on the side where the mirror shows it', () => {
+    const winking = { ...real, mood: { ...real.mood, eyeBlinkLeft: 1, eyeBlinkRight: 0 } };
+    expect(toFace(asAnswer(winking), ASPECT, true)!.mood).toMatchObject({ eyeBlinkLeft: 0, eyeBlinkRight: 1 });
+    expect(toFace(asAnswer(winking), ASPECT, false)!.mood).toMatchObject({ eyeBlinkLeft: 1, eyeBlinkRight: 0 });
+  });
+
   it('mirrors hands and swaps nothing else', () => {
     const { hands } = performer.pose(2);
     const [left] = hands;
@@ -76,20 +83,17 @@ describe('a face in a mirror', () => {
 
 const fit = (time: number) => {
   const { face } = performer.pose(time);
-  return measureFace(face, invert(face.matrix), ASPECT) as [number, number, number, number, number];
+  return measureFace(face, invert(face.matrix), ASPECT) as [number, number, number, number];
 };
 
 describe('fitting the skull to a face', () => {
   it('leaves the reference face as it is', () => {
     expect(OPEN).toBe(0);
-    const [width, jaw, brow, chin, open] = fit(0);
-    for (const size of [width, jaw, brow, chin]) expect(size).toBeCloseTo(1, 1);
-    expect(open).toBeCloseTo(0, 1);
+    for (const size of fit(0)) expect(size).toBeCloseTo(1, 1);
   });
 
-  it('opens the jaw with the mouth, without stretching the chin', () => {
-    const [, , , chin, open] = fit(widest);
-    expect(open).toBeGreaterThan(0.1);
-    expect(chin).toBeCloseTo(1, 0);
+  it('does not take an open mouth for a long chin', () => {
+    expect(performer.pose(widest).face.mood.jawOpen).toBeGreaterThan(0.3);
+    expect(fit(widest)[3]).toBeCloseTo(1, 0);
   });
 });

@@ -1,7 +1,8 @@
 import type { Format, Player } from '../app/player';
 import { listCameras } from '../camera';
+import type { Marks } from '../render/hud';
 import type { Director } from '../show/director';
-import { find } from './dom';
+import { find, memory } from './dom';
 
 export interface CameraSwitch {
   /** Opens another camera. */
@@ -20,6 +21,19 @@ export class SettingsPanel {
     for (const choice of document.querySelectorAll<HTMLInputElement>('input[name="format"]')) {
       choice.addEventListener('change', () => (player.format = choice.value as Format));
     }
+    const marks = find<HTMLSelectElement>('marks');
+    marks.value = memory.get('marks') ?? 'all';
+    const named = find<HTMLInputElement>('named');
+    named.checked = memory.get('named') !== 'no';
+    const mark = () => {
+      player.stage.marks = marks.value as Marks;
+      player.stage.named = named.checked;
+      memory.set('marks', marks.value);
+      memory.set('named', named.checked ? 'yes' : 'no');
+    };
+    marks.addEventListener('change', mark);
+    named.addEventListener('change', mark);
+    mark();
     const mirror = find<HTMLInputElement>('mirror');
     mirror.addEventListener('change', () => camera.mirror(mirror.checked));
     this.close.addEventListener('click', () => {

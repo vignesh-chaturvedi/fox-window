@@ -113,8 +113,8 @@ main {
   overflow: hidden;
 }
 #stage {
-  max-width: 100vw;
-  max-height: 100dvh;
+  width: min(100vw, 100dvh * var(--shape, 1.7778));
+  height: auto;
 }
 /* Room for the title next to the performer. */
 html[data-mode='welcome'] #stage {
