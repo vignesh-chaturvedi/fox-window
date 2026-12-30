@@ -12,6 +12,7 @@ https://github.com/google-ai-edge/mediapipe
   - public/models/pose_landmarker_lite.task
   - public/models/selfie_segmenter.tflite
   - src/face/reference-face.ts, generated from canonical_face_model.obj
+  - tests/fixtures/hands.mjpeg, made from its test picture left_hands.jpg
 
 DCT-Net
 Copyright (c) Alibaba, Inc. and its affiliates
@@ -20,4 +21,12 @@ https://github.com/menyifang/DCT-Net
   - public/models/anime.bin, converted from cartoon_h.pb: the numbers of its
     convolutions as half floats, in a new order (scripts/convert-anime.mjs)
 
-The full text of the Apache License is at https://www.apache.org/licenses/LICENSE-2.0
+The full text of the Apache License is in licenses/Apache-2.0.txt.
+
+Shippori Mincho B1
+Copyright 2021 The Shippori Mincho Project Authors
+Licensed under the SIL Open Font License, Version 1.1
+https://github.com/fontdasu/ShipporiMincho
+  - src/ui/shippori-mincho-b1.woff2, the Latin letters in bold
+
+The full text of that license is in licenses/OFL-1.1-Shippori-Mincho.txt.

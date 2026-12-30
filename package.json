@@ -1,6 +1,6 @@
 {
   "name": "fox-window",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Make a window with your fingers and see what is really there.",
   "license": "MIT",
@@ -18,12 +18,14 @@
     "types": "tsc",
     "lint": "oxlint",
     "test": "vitest run",
+    "test:browser": "playwright test",
     "check": "npm run types && npm run lint && npm run test"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.5.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@types/node": "22.20.8",
     "oxlint": "1.100.0",
     "typescript": "7.1.2",
