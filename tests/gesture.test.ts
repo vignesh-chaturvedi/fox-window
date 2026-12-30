@@ -134,6 +134,14 @@ describe('hands that go missing', () => {
   });
 });
 
+it('starts from nothing after a reset, without an event', () => {
+  const tracker = new FrameTracker();
+  play(tracker, repeat(20, () => framing(0.6)));
+  tracker.reset();
+  const view = tracker.tick(1);
+  expect(view).toMatchObject({ phase: 'searching', openness: 0, event: null, tips: [] });
+});
+
 /** Hands so far apart that the window reaches both sides of the picture. */
 const stretched = () => framing(1.15);
 /** A made-up tremble that is the same on every run. */

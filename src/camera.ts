@@ -22,6 +22,8 @@ export interface Camera {
   id: string;
   /** True for cameras that face the person, which should look like a mirror. */
   facesYou: boolean;
+  /** Called when the camera goes away by itself, for example when unplugged. */
+  onEnd: () => void;
   stop(): void;
 }
 
@@ -50,15 +52,19 @@ export const openCamera = async (id?: string): Promise<Camera> => {
   await video.play();
   const [track] = stream.getVideoTracks();
   const settings = track?.getSettings();
-  return {
+  const camera: Camera = {
     video,
     id: settings?.deviceId ?? '',
     facesYou: settings?.facingMode !== 'environment',
+    onEnd: () => {},
     stop() {
       for (const each of stream.getTracks()) each.stop();
       video.srcObject = null;
     },
   };
+  // Only fires for the outside world, not for `stop` above.
+  track?.addEventListener('ended', () => camera.onEnd());
+  return camera;
 };
 
 export const listCameras = async () => {

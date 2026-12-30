@@ -1,24 +1,108 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-mode="welcome">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Fox Window</title>
-    <meta name="description" content="Make a window with your fingers and see what is really there." />
+    <meta name="description" content="Make a window with your fingers and see what is really there: your skull, an anime you, a fox in a mask. Runs in your browser." />
     <meta name="theme-color" content="#0b0d1a" />
+    <meta property="og:title" content="Fox Window" />
+    <meta property="og:description" content="Make a window with your fingers and see what is really there." />
+    <meta property="og:image" content="https://vignesh-chaturvedi.github.io/fox-window/card.jpg" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
+    <svg hidden>
+      <symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 8h3.5L9 5.5h6L16.5 8H20a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" /><circle cx="12" cy="13.5" r="3.6" /></symbol>
+      <symbol id="i-beat" viewBox="0 0 24 24"><path d="M3 12h3l2.5-7 4 14 3-10 1.8 3H21" /></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9" /><circle cx="15.5" cy="7" r="2.3" /><circle cx="8.5" cy="17" r="2.3" /></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5" /></symbol>
+    </svg>
+
     <main>
-      <canvas id="stage" aria-label="The camera picture, seen through the window between your hands"></canvas>
-      <section id="welcome">
-        <h1>Fox Window</h1>
-        <p>Make a window with your fingers and see what is really there.</p>
-        <button id="open" type="button">Use my camera</button>
-        <p id="note" role="status">Your video never leaves this device.</p>
+      <canvas id="stage" role="img" aria-label="The picture, seen through the window between two hands"></canvas>
+
+      <header>
+        <button id="expand" class="round" type="button" aria-label="Full screen"><svg aria-hidden="true"><use href="#i-expand" /></svg></button>
+        <button id="settings-open" class="round" type="button" popovertarget="settings" aria-label="Settings"><svg aria-hidden="true"><use href="#i-settings" /></svg></button>
+      </header>
+
+      <section id="welcome" aria-labelledby="title">
+        <p class="seal" lang="ja" aria-hidden="true">狐窓</p>
+        <h1 id="title">Fox Window</h1>
+        <p class="lead">Make a window with your fingers, hold it up to your face, and see what is really there.</p>
+        <div class="actions">
+          <button id="open" class="primary" type="button">Use my camera</button>
+          <button id="pause" type="button">Pause the demo</button>
+        </div>
+        <p id="note">Everything happens on this device. Your video is never uploaded.</p>
+        <p id="problem" role="alert"></p>
       </section>
+
+      <p id="caption" aria-hidden="true"><strong></strong><span></span></p>
+      <p id="hint" role="status"></p>
+      <output id="countdown" aria-live="assertive"></output>
+      <output id="timings" hidden></output>
+
+      <button id="stop" type="button"><i aria-hidden="true"></i><span id="clock">0:00</span> Stop recording</button>
+
+      <footer>
+        <div id="gallery" role="group" aria-label="What the window shows"></div>
+        <div class="tools">
+          <button id="beat-open" type="button" popovertarget="beat"><svg aria-hidden="true"><use href="#i-beat" /></svg><span id="beat-label">Beat</span></button>
+          <button id="photo" type="button"><svg aria-hidden="true"><use href="#i-photo" /></svg>Photo</button>
+          <button id="record" type="button"><i aria-hidden="true"></i>Record</button>
+        </div>
+      </footer>
     </main>
+
+    <div id="settings" popover aria-labelledby="settings-title">
+      <h2 id="settings-title">Settings</h2>
+      <label id="camera-field" hidden>Camera <select id="camera"></select></label>
+      <fieldset>
+        <legend>Picture</legend>
+        <label><input type="radio" name="format" value="full" checked /> Everything the camera sees</label>
+        <label><input type="radio" name="format" value="post" /> 4:5, for posts</label>
+        <label><input type="radio" name="format" value="tall" /> 9:16, for reels and stories</label>
+      </fieldset>
+      <label><input id="changing" type="checkbox" checked /> A new effect each time your hands meet</label>
+      <label id="mirror-field" hidden><input id="mirror" type="checkbox" checked /> Mirror the picture</label>
+      <label><input id="numbers" type="checkbox" /> Show timings</label>
+      <button id="close-camera" type="button" hidden>Turn the camera off</button>
+      <h3 class="keys">Keys</h3>
+      <dl class="keys">
+        <div><dt><kbd>1</kbd> to <kbd>0</kbd></dt><dd>pick an effect</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>next effect</dd></div>
+        <div><dt><kbd>P</kbd></dt><dd>take a photo</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>start or stop recording</dd></div>
+        <div><dt><kbd>T</kbd></dt><dd>tap the beat</dd></div>
+        <div><dt><kbd>F</kbd></dt><dd>full screen</dd></div>
+      </dl>
+      <p><a href="https://github.com/vignesh-chaturvedi/fox-window">Source code on GitHub</a></p>
+    </div>
+
+    <div id="beat" popover aria-labelledby="beat-title">
+      <h2 id="beat-title">Cut to the beat</h2>
+      <p>Play a song and tap along. The window then shows a new effect on every beat.</p>
+      <button id="tap" class="primary" type="button">Tap here</button>
+      <p id="tempo" role="status">Tap at least three times.</p>
+      <label><input id="beating" type="checkbox" disabled /> Change on every beat</label>
+    </div>
+
+    <dialog id="result" aria-labelledby="result-title">
+      <h2 id="result-title"></h2>
+      <div id="result-view"></div>
+      <div class="actions">
+        <a id="save" class="primary" download>Save</a>
+        <button id="share" type="button" hidden>Share</button>
+        <button id="discard" type="button">Close</button>
+      </div>
+    </dialog>
+
+    <noscript><p class="plain">Fox Window needs JavaScript to look through your hands.</p></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

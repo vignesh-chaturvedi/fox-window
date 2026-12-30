@@ -172,8 +172,8 @@ export class Performer {
       points.set([x, y, 0], i * 3);
       visible[i] = 1;
     };
-    set(11, middle - 0.33, 0.9 - breathe);
-    set(12, middle + 0.33, 0.9 - breathe);
+    set(11, middle - 0.33, 0.87 - breathe);
+    set(12, middle + 0.33, 0.87 - breathe);
     set(23, middle - 0.2, 1.75);
     set(24, middle + 0.2, 1.75);
     visible[23] = visible[24] = 0.1;
@@ -259,17 +259,35 @@ export class Performer {
     const left = { x: body.points[33]!, y: body.points[34]! };
     const right = { x: body.points[36]!, y: body.points[37]! };
 
-    // Hair behind the head, then neck, coat and hood.
+    // Hair behind the head, then the hood, the neck, and the coat in front.
     ctx.fillStyle = HAIR;
     smooth(ctx, ring(9.4, 10.6, 2.6, -6));
-    ctx.fillStyle = SKIN_SHADE;
-    const [jawL, jawR] = [at(-4.6, -6, -3), at(4.6, -6, -3)];
     const middle = (left.x + right.x) / 2;
-    smooth(ctx, [jawL, jawR, { x: middle + 0.125, y: 0.86 }, { x: middle, y: 0.93 }, { x: middle - 0.125, y: 0.86 }]);
+    const base = (left.y + right.y) / 2;
     ctx.fillStyle = COAT_SHADE;
-    smooth(ctx, [{ x: middle - 0.2, y: 0.8 }, { x: middle + 0.2, y: 0.8 }, { x: middle + 0.26, y: 0.98 }, { x: middle - 0.26, y: 0.98 }]);
+    smooth(ctx, [[-0.235, -0.02], [-0.18, -0.115], [0, -0.15], [0.18, -0.115], [0.235, -0.02], [0, 0.12]].map(([x, y]) => ({ x: middle + x!, y: base + y! })));
+    const [jawL, jawR] = [at(-3.9, -5.6, -3), at(3.9, -5.6, -3)];
+    const chin = p(152);
+    const neck = new Path2D();
+    neck.moveTo(jawL.x, jawL.y);
+    neck.bezierCurveTo(jawL.x + 0.008, jawL.y + 0.07, middle - 0.064, base - 0.13, middle - 0.07, base - 0.075);
+    neck.quadraticCurveTo(middle - 0.08, base - 0.03, middle - 0.15, base + 0.01);
+    neck.lineTo(middle, base + 0.1);
+    neck.lineTo(middle + 0.15, base + 0.01);
+    neck.quadraticCurveTo(middle + 0.08, base - 0.03, middle + 0.07, base - 0.075);
+    neck.bezierCurveTo(middle + 0.064, base - 0.13, jawR.x - 0.008, jawR.y + 0.07, jawR.x, jawR.y);
     ctx.fillStyle = SKIN_SHADE;
-    smooth(ctx, [{ x: middle - 0.115, y: 0.74 }, { x: middle + 0.115, y: 0.74 }, { x: middle + 0.12, y: 0.87 }, { x: middle, y: 0.92 }, { x: middle - 0.12, y: 0.87 }]);
+    ctx.fill(neck);
+    ctx.save();
+    ctx.clip(neck);
+    ctx.fillStyle = '#a95f42';
+    ellipse(ctx, chin.x + 0.012, chin.y - 0.012, 0.115, 0.062, 0);
+    ctx.restore();
+    // Collar bones.
+    ctx.strokeStyle = 'rgba(150, 78, 52, 0.6)';
+    ctx.lineWidth = 0.004;
+    for (const s of [-1, 1]) stroke(ctx, [{ x: middle + s * 0.018, y: base + 0.018 }, { x: middle + s * 0.05, y: base + 0.006 }, { x: middle + s * 0.09, y: base + 0.002 }]);
+
     const coat = ctx.createLinearGradient(left.x, 0.8, right.x, 1);
     coat.addColorStop(0, COAT_LIGHT);
     coat.addColorStop(0.5, COAT);
@@ -277,13 +295,25 @@ export class Performer {
     ctx.fillStyle = coat;
     ctx.beginPath();
     ctx.moveTo(left.x - 0.13, 1.05);
-    ctx.bezierCurveTo(left.x - 0.1, 0.9, left.x + 0.06, 0.87, middle - 0.16, 0.835);
-    ctx.quadraticCurveTo(middle, 1, middle + 0.16, 0.835);
-    ctx.bezierCurveTo(right.x - 0.06, 0.87, right.x + 0.1, 0.9, right.x + 0.13, 1.05);
+    ctx.bezierCurveTo(left.x - 0.1, base, left.x + 0.05, base - 0.02, middle - 0.15, base - 0.055);
+    ctx.quadraticCurveTo(middle, base + 0.15, middle + 0.15, base - 0.055);
+    ctx.bezierCurveTo(right.x - 0.05, base - 0.02, right.x + 0.1, base, right.x + 0.13, 1.05);
     ctx.fill();
+    // The rim of the hood falls around the neck like a collar.
+    for (const s of [-1, 1]) {
+      const spot = (x: number, y: number): [number, number] => [middle + s * x, base + y];
+      ctx.fillStyle = s < 0 ? COAT_LIGHT : COAT;
+      ctx.beginPath();
+      ctx.moveTo(...spot(0.105, -0.115));
+      ctx.bezierCurveTo(...spot(0.18, -0.1), ...spot(0.235, -0.03), ...spot(0.16, 0.035));
+      ctx.quadraticCurveTo(...spot(0.08, 0.1), ...spot(0.004, 0.105));
+      ctx.quadraticCurveTo(...spot(0.075, 0.05), ...spot(0.1, -0.02));
+      ctx.quadraticCurveTo(...spot(0.115, -0.07), ...spot(0.105, -0.115));
+      ctx.fill();
+    }
     ctx.strokeStyle = '#f3e6d2';
-    ctx.lineWidth = 0.007;
-    for (const s of [-1, 1]) stroke(ctx, [{ x: middle + s * 0.075, y: 0.9 }, { x: middle + s * 0.085, y: 1.02 }]);
+    ctx.lineWidth = 0.006;
+    for (const s of [-1, 1]) stroke(ctx, [{ x: middle + s * 0.042, y: base + 0.075 }, { x: middle + s * 0.05, y: base + 0.17 }]);
 
     // Ears, then the head itself with light from the left.
     ctx.fillStyle = SKIN_SHADE;
@@ -308,9 +338,11 @@ export class Performer {
 
     // Eyes.
     EYES.forEach(({ lower, upper }, eye) => {
-      const rim = [...upper, ...lower.slice(1, -1).toReversed()].map(p);
       const iris = p(468 + eye * 5);
-      const size = 0.0128;
+      // Drawn eyes look alive when they are larger than real ones.
+      const wide = (i: number): Point => ({ x: iris.x + (p(i).x - iris.x) * 1.16, y: iris.y + (p(i).y - iris.y) * 1.62 });
+      const rim = [...upper, ...lower.slice(1, -1).toReversed()].map(wide);
+      const size = 0.0172;
       ctx.save();
       ctx.beginPath();
       trace(ctx, rim);
@@ -328,10 +360,11 @@ export class Performer {
       ctx.restore();
       ctx.strokeStyle = '#2a1a1c';
       ctx.lineWidth = 0.0055;
-      stroke(ctx, upper.map(p));
+      stroke(ctx, upper.map(wide));
       ctx.strokeStyle = 'rgba(120, 62, 44, 0.55)';
       ctx.lineWidth = 0.002;
-      stroke(ctx, lower.map(p));
+      stroke(ctx, lower.map(wide));
+      stroke(ctx, upper.slice(1, -1).map((i) => ({ x: wide(i).x, y: wide(i).y - 0.0085 })));
     });
     ctx.fillStyle = '#2b2030';
     for (const brow of BROWS) smooth(ctx, brow.map(p));

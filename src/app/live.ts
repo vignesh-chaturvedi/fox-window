@@ -19,7 +19,7 @@ const UNTRACKED: Slot = 2;
  */
 export class LiveSource implements Source {
   readonly aspect: number;
-  readonly mirror: boolean;
+  mirror: boolean;
   private readonly unhook: () => void;
   private locked = false;
   private active = false;
@@ -44,7 +44,7 @@ export class LiveSource implements Source {
     this.unhook = eachPicture(video, () => void this.look());
   }
 
-  serve({ needs, heavy = false }: EffectKind) {
+  serve({ needs, heavy = false }: Pick<EffectKind, 'needs' | 'heavy'>) {
     this.trackers.want(needs);
     this.trackers.spareGraphics = heavy;
     if (!needs.includes('face')) this.face = null;

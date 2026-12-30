@@ -1,11 +1,21 @@
 import type { EffectKind } from '../effects/effect';
 import { FrameTracker, type FrameView } from '../gesture/frame-tracker';
+import { centre } from '../gesture/geometry';
 import { Stage } from '../render/stage';
 import type { Moment, Source } from './source';
 
 const NOTHING: Moment = { time: 0, hands: [], face: null, body: null };
-/** Pixels along the short side of the drawing. */
-const DETAIL = 1080;
+
+/** Pixels along the short side, from best to barely acceptable. */
+const DETAIL = [1080, 810, 600] as const;
+/** Slower than this many seconds per frame is worth fixing. */
+const SLOW = 1 / 45;
+/** Seconds the picture takes to follow the person when its sides are cut off. */
+const FOLLOW = 0.55;
+
+/** Width over height of each format. `full` is everything the camera sees. */
+const SHAPES = { full: Number.POSITIVE_INFINITY, post: 4 / 5, tall: 9 / 16 } as const;
+export type Format = keyof typeof SHAPES;
 
 /** Joins a source, the gesture and an effect, and draws them on every refresh. */
 export class Player {
@@ -13,70 +23,174 @@ export class Player {
   readonly gesture = new FrameTracker();
   /** Called after each drawn frame. */
   onFrame: (view: FrameView, time: number) => void = () => {};
+  /** Set while a clip is recorded, when the size must not change. */
+  steady = false;
+  /** Set to stop all movement. The last picture stays. */
+  paused = false;
 
   private source: Source | null = null;
-  /** The effect that was asked for. The old one stays until it is built. */
-  private next: EffectKind;
   private moment = NOTHING;
+  private shape: Format = 'full';
+  private middle = 0;
+  private last = 0;
+  private readonly photos: ((photo: Blob | null) => void)[] = [];
+
+  /** The effect that was asked for. The old one stays until it is built. */
+  private wanted: EffectKind;
+  /** An effect that will come on soon, and may prepare for it. */
+  private soon: EffectKind | null = null;
+  /** Effects that may be needed at any moment. */
+  private ready: readonly EffectKind[] = [];
+
+  private detail = 0;
+  private gaps: number[] = [];
+  /** Time per frame before the last step down, to see if that helped. */
+  private before = 0;
+  private settled = false;
 
   constructor(
     canvas: HTMLCanvasElement,
-    private kind: EffectKind,
+    private shown: EffectKind,
   ) {
-    this.next = kind;
+    this.wanted = shown;
     this.stage = new Stage(canvas);
     const next = (now: number) => {
-      this.draw(now / 1000);
+      // While paused, only a newly picked effect is worth drawing.
+      if (!this.paused) this.draw(now / 1000);
+      else if (this.shown !== this.wanted) this.draw(this.last);
       requestAnimationFrame(next);
     };
     requestAnimationFrame(next);
   }
 
   get effect() {
-    return this.next;
+    return this.wanted;
+  }
+  set effect(kind: EffectKind) {
+    this.wanted = kind;
+    this.serve();
   }
 
-  set effect(kind: EffectKind) {
-    this.next = kind;
-    this.stage.effect(kind);
-    this.source?.serve(kind);
+  /** Name the effect that comes next, if it is known, so it can start without a gap. */
+  set upcoming(kind: EffectKind | null) {
+    if (this.soon === kind) return;
+    this.soon = kind;
+    this.serve();
+  }
+
+  /**
+   * Name every effect that may come up shortly. Their trackers then keep running,
+   * instead of starting and stopping with each cut.
+   */
+  set deck(kinds: readonly EffectKind[]) {
+    if (this.ready === kinds) return;
+    this.ready = kinds;
+    this.serve();
+  }
+
+  get format() {
+    return this.shape;
+  }
+  set format(format: Format) {
+    this.shape = format;
+    this.fit();
+  }
+
+  /** How many hands are in the picture. */
+  get hands() {
+    return this.moment.hands.length;
   }
 
   /** Switches to another source. `make` gets what it needs to report back. */
   use(make: (stage: Stage, give: (moment: Moment) => void) => Source) {
     this.source?.stop();
-    this.gesture.release();
+    this.gesture.reset();
     this.moment = NOTHING;
     this.stage.setPerson(null);
-    const source = make(this.stage, (moment) => this.take(moment));
-    this.source = source;
-    this.stage.aspect = source.aspect;
-    this.stage.mirror = source.mirror;
-    source.serve(this.next);
+    this.source = make(this.stage, (moment) => {
+      this.moment = moment;
+      this.gesture.update(moment.hands, moment.time);
+    });
+    this.serve();
+    this.settled = false;
+    this.gaps = [];
     this.fit();
   }
 
-  /** Shapes the drawing like the source, with an even number of pixels. */
-  private fit() {
-    const { aspect } = this.stage;
-    const [w, h] = aspect >= 1 ? [DETAIL * aspect, DETAIL] : [DETAIL, DETAIL / aspect];
-    this.stage.resize(Math.round(w / 2) * 2, Math.round(h / 2) * 2);
-    this.gesture.bounds = this.stage.view;
+  /** The next drawn frame, as a file. */
+  photo(): Promise<Blob | null> {
+    return new Promise((resolve) => this.photos.push(resolve));
   }
 
-  private take(moment: Moment) {
-    this.moment = moment;
-    this.gesture.update(moment.hands, moment.time);
+  private serve() {
+    const kinds = [this.wanted, ...this.ready, ...(this.soon ? [this.soon] : [])];
+    for (const kind of kinds) this.stage.effect(kind);
+    this.source?.serve({
+      needs: [...new Set(kinds.flatMap(({ needs }) => needs))],
+      heavy: kinds.some(({ heavy }) => heavy),
+    });
+  }
+
+  /** Shapes the drawing like the source or a phone, with an even number of pixels. */
+  fit() {
+    const { stage, source } = this;
+    if (!source) return;
+    stage.aspect = source.aspect;
+    stage.mirror = source.mirror;
+    const shape = Math.min(SHAPES[this.shape], source.aspect);
+    const short = DETAIL[this.detail]!;
+    const [w, h] = shape >= 1 ? [short * shape, short] : [short, short / shape];
+    stage.resize(Math.round(w / 2) * 2, Math.round(h / 2) * 2);
+    // Stretching past the edges means the camera's edges, not those of a crop.
+    this.gesture.bounds = [0, 0, source.aspect, 1];
+    this.middle = source.aspect / 2;
+    this.follow(0);
+  }
+
+  /** Keeps the person in the middle when the format cuts off the sides. */
+  private follow(dt: number) {
+    const { stage, moment } = this;
+    const { hands, face } = moment;
+    const at = hands.length === 2 ? centre(hands.map(({ points }) => points[9]!)).x : (face?.points[3] ?? stage.aspect / 2);
+    this.middle += (at - this.middle) * (1 - Math.exp(-dt / FOLLOW));
+    stage.lookAt(this.middle);
   }
 
   private draw(time: number) {
     const { source, stage, gesture } = this;
+    const dt = time - this.last;
+    this.last = time;
     if (!source) return;
-    if (this.kind !== this.next && stage.isReady(this.next)) this.kind = this.next;
+    if (this.shown !== this.wanted && stage.isReady(this.wanted)) this.shown = this.wanted;
     source.tick?.(time);
+    this.follow(Math.min(dt, 0.1));
     const view = gesture.tick(time);
     source.watch(view.phase !== 'searching');
-    stage.render(this.kind, { view, tracking: this.moment, time });
+    const frame = { view, tracking: this.moment, time };
+    if (this.soon && this.soon !== this.shown && view.openness > 0) stage.warm(this.soon, frame);
+    stage.render(this.shown, frame);
+    // A canvas forgets its picture after the frame, so photos are taken here.
+    for (const give of this.photos.splice(0)) stage.canvas.toBlob(give, 'image/jpeg', 0.94);
+    this.keepUp(dt);
     this.onFrame(view, time);
+  }
+
+  /** Draws fewer pixels on devices that cannot keep up. */
+  private keepUp(dt: number) {
+    if (this.settled || this.steady || dt > 0.25) return;
+    this.gaps.push(dt);
+    if (this.gaps.length < 90) return;
+    const typical = this.gaps.toSorted((a, b) => a - b)[45]!;
+    this.gaps = [];
+    if (this.before && typical > this.before * 0.85) {
+      // Fewer pixels did not help, so something else sets the pace.
+      this.detail--;
+      this.settled = true;
+      this.fit();
+    } else if (typical > SLOW && this.detail < DETAIL.length - 1) {
+      this.before = typical;
+      this.detail++;
+      this.fit();
+    } else this.before = 0;
   }
 }

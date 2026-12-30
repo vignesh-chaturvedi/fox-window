@@ -108,7 +108,7 @@ const away = (slot: Slot | null, next: Slot) =>
 
 /** Turns raw hands, frame by frame, into one calm window. */
 export class FrameTracker {
-  /** The part of the picture that is on show. */
+  /** The whole picture, as far as the camera sees. */
   bounds: Bounds = [0, 0, 16 / 9, 1];
 
   private slots: Slots = [null, null];
@@ -201,9 +201,16 @@ export class FrameTracker {
     };
   }
 
-  /** Shuts the window from outside, for example with a key. */
-  release() {
-    if (this.open) this.shut('closed');
+  /** Forgets everything, because the next picture has nothing to do with the last. */
+  reset() {
+    this.slots = [null, null];
+    this.hands = [];
+    this.outline = null;
+    this.open = this.full = false;
+    this.since = this.outside = Number.NaN;
+    this.progress = this.takeover = this.thread = 0;
+    this.event = null;
+    this.smooth.reset();
   }
 
   private shut(event: FrameEvent) {

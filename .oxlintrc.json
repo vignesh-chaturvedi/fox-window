@@ -2,5 +2,5 @@
   "categories": { "correctness": "error", "suspicious": "warn", "perf": "warn" },
   "env": { "browser": true, "es2024": true },
   "ignorePatterns": ["dist", "drafts", "src/face/reference-face.ts"],
-  "rules": { "no-await-in-loop": "off", "no-shadow": "off", "no-underscore-dangle": "off", "unicorn/prefer-add-event-listener": "off" }
+  "rules": { "no-await-in-loop": "off", "no-shadow": "off", "no-underscore-dangle": "off", "unicorn/prefer-add-event-listener": "off", "unicorn/no-array-fill-with-reference-type": "off" }
 }

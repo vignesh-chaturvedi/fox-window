@@ -24,7 +24,7 @@ export class Stage {
   aspect = 16 / 9;
   mirror = true;
   /** The part of the picture on show: x, y, width and height in picture space. */
-  view: [number, number, number, number] = [0, 0, 16 / 9, 1];
+  view: readonly [number, number, number, number] = [0, 0, 16 / 9, 1];
 
   private readonly slots: [WebGLTexture, WebGLTexture, WebGLTexture];
   private shown: Slot = 0;
@@ -94,16 +94,18 @@ export class Stage {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   }
 
-  /** Sets the drawing size, and crops the picture to that shape. */
   resize(width: number, height: number) {
     const { canvas } = this;
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    const shape = width / height;
-    this.view =
-      shape < this.aspect
-        ? [(this.aspect - shape) / 2, 0, shape, 1]
-        : [0, (1 - this.aspect / shape) / 2, this.aspect, this.aspect / shape];
+  }
+
+  /** Crops the picture to the shape of the drawing, around this spot if it can. */
+  lookAt(x: number) {
+    const { aspect, canvas } = this;
+    const shape = canvas.width / canvas.height;
+    if (shape < aspect) this.view = [Math.min(aspect - shape, Math.max(0, x - shape / 2)), 0, shape, 1];
+    else this.view = [0, (1 - aspect / shape) / 2, aspect, aspect / shape];
   }
 
   /** Size of one drawn pixel in picture space. */
@@ -138,12 +140,26 @@ export class Stage {
     return this.effect(kind).program.isBuilt;
   }
 
+  /** Makes the edge of the window flash, as it does when one opens. */
+  flash(strength = 1) {
+    this.pulse = Math.max(this.pulse, strength);
+  }
+
+  /** Lets an effect that is about to come on get ready. */
+  warm(kind: EffectKind, frame: EffectFrame) {
+    const { effect } = this.effect(kind);
+    if (!this.isReady(kind)) return;
+    this.gl.disable(this.gl.BLEND);
+    effect.learn?.(frame);
+    effect.prepare?.(frame);
+  }
+
   render(kind: EffectKind, frame: EffectFrame) {
     const { gl, canvas } = this;
     const { view, tracking, time } = frame;
     const { effect, program } = this.effect(kind);
 
-    if (view.event === 'opened') this.pulse = 1;
+    if (view.event === 'opened') this.flash();
     this.pulse *= Math.exp(-(time - this.last) / 0.22);
     this.last = time;
 
