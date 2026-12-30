@@ -1,0 +1,88 @@
+# Research notes
+
+What was looked at before building, in December 2026, and what came out of it. "Measured" means measured for this project on a MacBook Air M2 with 8 GB of memory, in Chrome 159. Everything else links to its source.
+
+## What already exists
+
+The gesture became a trend in the summer of 2026, under names like "manual tracking", "inverted square" and "finger frame". Most clips are edited by hand in CapCut. Many people then built live versions.
+
+| Project | Stars | What it does well | What it leaves open |
+| --- | --- | --- | --- |
+| [finger-frame-effect-ai](https://github.com/sophiamyang/finger-frame-effect-ai) | 1,016 | AI styles inside the frame | Works on uploaded clips, needs an API key |
+| [finger-frame-effect](https://github.com/sophiamyang/finger-frame-effect) | 315 | Live filters in the browser | No recording, no skeleton |
+| [finger-frame-effect-lucy](https://github.com/sophiamyang/finger-frame-effect-lucy) | 240 | Live AI styles | Runs in the cloud with a key |
+| [blinkface](https://github.com/xcc3641/blinkface) | 182 | 16 AI styles | Needs an NVIDIA GPU |
+| [Filters](https://github.com/mishu006/Filters) | 177 | Eight filters in Python and OpenCV | The pinned install no longer works |
+| [xray-mirror](https://github.com/Hashem-Al-Ghaili/xray-mirror) | 156 | A skull and brain that follow the face | A circle on one fingertip, not a hand frame |
+
+Around 550 similar repositories appeared between April and December 2026, and 86% have no stars. A frame with filters is not enough to stand out. What was still missing:
+
+1. A real skull that turns with the head, inside the true shape of the hands, with the person's own hand bones.
+2. An anime look that runs on the visitor's machine, with no key.
+3. A window that sits *behind* the fingers, so it looks like an object in the room.
+4. Hard cuts on the beat, which is what the trend itself looks like.
+5. A way to try it without a camera.
+
+No code was copied from any of these. Several have no licence.
+
+## Why not Python and OpenCV
+
+It works, and `mediapipe` 1.5.0 supports Python up to 3.14 again. But a visitor has to install it, give the terminal access to the camera, and run it twice. OpenCV's Mac code [reports a failure the first time](https://github.com/opencv/opencv/blob/5.x/modules/videoio/src/cap_avfoundation_mac.mm), even if you click Allow. With an iPhone nearby, camera 0 can be the phone. In a browser it is one link and one click, and the drawing runs on the GPU from the start.
+
+## Tracking
+
+| Tracker | GPU | CPU | First result, GPU / CPU |
+| --- | --- | --- | --- |
+| Hands, two in view | **22.8 ms** | 35.6 ms | 5.7 s / 0.3 s |
+| Face, with head pose | 13.1 ms | **13.8 ms** | 3.2 s / 0.1 s |
+| Body, lite model | 12.7 ms | **16.7 ms** | 2.6 s / 0.2 s |
+| Person outline | 1.6 ms, up to 23 ms | **9.1 ms** | 3.1 s / 0.1 s |
+
+Measured, median per frame. Bold is what the app uses. The GPU's first result is slow because it has to compile shaders.
+
+- In two workers, with hands on the GPU and face on the CPU, the page kept a steady 16.7 ms per frame while both ran.
+- Results have [no fixed order](https://github.com/google-ai-edge/mediapipe/issues/4592) and both hands can get the same label, so hands are told apart by where they are.
+- Closing a task [can crash](https://github.com/google-ai-edge/mediapipe/issues/6433). This also happened here, in a worker. Workers are ended instead.
+- The person outline on the GPU [leaks memory](https://github.com/google-ai-edge/mediapipe/issues/6352), so it runs on the CPU.
+
+### It phones home, and we stop it
+
+Since version 1.0, MediaPipe reports usage to `odml.pa.googleapis.com` about once a minute, with [no switch to turn it off](https://github.com/google-ai-edge/mediapipe/issues/6407). No pictures are sent, only metrics. The maintainers say [blocking it is fine](https://github.com/google-ai-edge/mediapipe/issues/6306). A page's security policy does not reach into workers, so each worker refuses requests to other sites itself.
+
+Measured with the timer shortened: without the guard, one POST left the browser. With it, none did.
+
+## The skull
+
+| Option | Verdict |
+| --- | --- |
+| A free 3D model | Good ones exist, such as [this CC0 skull](https://opengameart.org/content/brain-and-skull) with a separate jaw. Shading a surface looks more like a glass skull than an X-ray. |
+| A skull picture stretched over the face points | Never slips, but has no depth, no top of the head and no jaw. |
+| **A skull sculpted in code** | Chosen. Written as distances in centimetres, in the same space as MediaPipe's reference face, with walls, sinuses, tooth roots and a jaw of its own. Baking takes about 0.4 s. |
+
+An X-ray is a sum: every bit of bone along the ray stops some light. So the shader walks a ray through the baked skull and adds up what it meets. Rims come out bright and sockets dark without any painting. Rib, spine and hand proportions follow measurements of [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html).
+
+## Anime
+
+| Model | Look | Weights licence | Verdict |
+| --- | --- | --- | --- |
+| [DCT-Net anime](https://github.com/menyifang/DCT-Net) | Big eyes, clean skin, thin lines | [Apache-2.0](https://modelscope.cn/models/damo/cv_unet_person-image-cartoon_compound-models) | **Chosen.** 1.47 million parameters |
+| [AnimeGANv2, PyTorch port](https://github.com/bryandlee/animegan2-pytorch) | Painted, normal eyes | MIT repository, weights not mentioned | Slower and less anime |
+| [AnimeGANv3](https://github.com/TachibanaYoshino/AnimeGANv3) | Flat cartoon | Non-commercial | No |
+| [White-box Cartoonization](https://github.com/SystemErrorWang/White-box-Cartoonization) | Flat cartoon | CC BY-NC-SA | No |
+| [VToonify](https://github.com/williamyang1991/VToonify) | Detailed portraits | Non-commercial | Far too big |
+| SD-Turbo | Anything | Conditional | 2.4 GB |
+
+DCT-Net's own model card says its anime faces were collected from the internet. The licence is clear, the origin of the training pictures is not, and the README should say so.
+
+## The gesture
+
+- A window opens when both hands show a straight index finger with the thumb well apart, for about a tenth of a second. It closes at a much smaller size than it opens at, so it does not flicker.
+- Distances are measured in palms, so it works close up and far away.
+- A hand that drops out for up to a third of a second is treated as still there.
+- The [One Euro filter](https://gery.casiez.net/1euro/) steadies still hands and barely delays fast ones.
+- Joining the fingertips in a fixed order crosses itself about half of the time. The outline is checked and re-joined.
+
+## The story
+
+- [Fox Window hand sign](https://folklore.usc.edu/fox-window-hand-sign/), USC Digital Folklore Archives.
+- *The Fox's Window and Other Stories* by Naoko Awa, translated by Toshiya Kamei, University of New Orleans Press, 2010. [About the author](https://japaneselit.net/tag/awa-naoko/).
