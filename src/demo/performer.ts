@@ -35,6 +35,11 @@ const clamp = (t: number) => Math.min(1, Math.max(0, t));
 /** Rises past 1 a little and settles, like a hand that stretches and relaxes. */
 const spring = (t: number) => 1 - Math.pow(2, -9 * t) * Math.cos(t * 9) * (1 - t);
 
+const elbowOf = (shoulder: Point, wrist: Point, side: -1 | 1): Point => ({
+  x: (shoulder.x + wrist.x) / 2 + side * 0.2,
+  y: Math.max(wrist.y, shoulder.y) + 0.1,
+});
+
 /** How far the head is from the camera, in centimetres. */
 const DISTANCE = -43;
 
@@ -92,7 +97,7 @@ export class Performer {
       y: middle.y + 0.012 * Math.sin(time * 1.3) + 0.05 * (1 - stretch),
     };
     const hands = ([-1, 1] as const).map((side) => this.hand(side, at, width, tilt, stretch, time));
-    return { time, mouth, face, hands, body: this.body(time) };
+    return { time, mouth, face, hands, body: this.body(time, hands) };
   }
 
   private face(time: number, mouth: number): Face {
@@ -158,7 +163,7 @@ export class Performer {
     return { points, world, side: side < 0 ? 'left' : 'right', score: 0.98 };
   }
 
-  private body(time: number): Body {
+  private body(time: number, hands: Hand[]): Body {
     const points = new Float32Array(33 * 3);
     const visible = new Float32Array(33);
     const breathe = 0.004 * Math.sin(time * 1.6);
@@ -172,6 +177,11 @@ export class Performer {
     set(23, middle - 0.2, 1.75);
     set(24, middle + 0.2, 1.75);
     visible[23] = visible[24] = 0.1;
+    hands.forEach(({ points: [wrist] }, i) => {
+      const elbow = elbowOf({ x: points[(11 + i) * 3]!, y: 0.95 }, wrist!, i ? 1 : -1);
+      set(13 + i, elbow.x, elbow.y);
+      set(15 + i, wrist!.x, wrist!.y);
+    });
     return { points, visible };
   }
 
@@ -379,7 +389,7 @@ export class Performer {
     const s = side === 'left' ? -1 : 1;
     const shoulder = { x: body.points[side === 'left' ? 33 : 36]!, y: 0.95 };
     const wrist = p[0]!;
-    const elbow = { x: (shoulder.x + wrist.x) / 2 + s * 0.2, y: Math.max(wrist.y, shoulder.y) + 0.1 };
+    const elbow = elbowOf(shoulder, wrist, s);
     ctx.fillStyle = COAT_SHADE;
     capsule(ctx, shoulder, elbow, 0.085, 0.08);
     ctx.fillStyle = s < 0 ? COAT_LIGHT : COAT;

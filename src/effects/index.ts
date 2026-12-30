@@ -6,8 +6,9 @@ import { past } from './past';
 import { rain } from './rain';
 import { thermal } from './thermal';
 import { vanish } from './vanish';
+import { xray } from './xray';
 
 /** Every effect, in the order of the menu. */
-export const EFFECTS: readonly EffectKind[] = [manga, neon, thermal, vanish, past, rain, indigo];
+export const EFFECTS: readonly EffectKind[] = [xray, manga, neon, thermal, vanish, past, rain, indigo];
 
 export const effectById = (id: string | null) => EFFECTS.find((kind) => kind.id === id);
