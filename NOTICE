@@ -13,4 +13,11 @@ https://github.com/google-ai-edge/mediapipe
   - public/models/selfie_segmenter.tflite
   - src/face/reference-face.ts, generated from canonical_face_model.obj
 
+DCT-Net
+Copyright (c) Alibaba, Inc. and its affiliates
+Licensed under the Apache License, Version 2.0
+https://github.com/menyifang/DCT-Net
+  - public/models/anime.bin, converted from cartoon_h.pb: the numbers of its
+    convolutions as half floats, in a new order (scripts/convert-anime.mjs)
+
 The full text of the Apache License is at https://www.apache.org/licenses/LICENSE-2.0

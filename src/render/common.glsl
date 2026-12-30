@@ -8,7 +8,7 @@ precision highp sampler2DArray;
 // in picture heights, already mirrored. (0, 0) is the top left corner.
 in vec2 vAt;
 in vec2 vUv;
-out vec4 oColour;
+layout(location = 0) out vec4 oColour;
 
 uniform sampler2D uVideo;
 uniform float uAspect;   // width of the picture, in picture heights

@@ -18,7 +18,11 @@ export interface Seen {
 interface Look {
   seen: Seen;
   waiting: Set<TrackerKind>;
+  /** The hand tracker whose answer counts. */
+  hands: Helper;
 }
+
+type Extra = Exclude<TrackerKind, 'hands'>;
 
 /** Looks from the graphics chip must beat the processor by this much to win. */
 const CLEARLY_FASTER = 0.92;
@@ -36,61 +40,67 @@ export class Trackers {
   onChange: () => void = () => {};
   /** With no hands up there is no window, so the other trackers can rest. */
   handsOnly = true;
+  /** Leaves the graphics chip to an effect that needs all of it. */
+  spareGraphics = false;
 
-  private readonly helpers = new Map<TrackerKind, Helper>();
-  /** The same hand tracker on the graphics chip, until one of them wins. */
-  private rival: Helper | null = null;
-  private readonly wanted = new Set<TrackerKind>();
+  /**
+   * Hands are tracked twice at first. The processor answers within half a
+   * second. The graphics chip is often faster once it runs, but can take several
+   * seconds to get there, so it has to prove itself on the same pictures.
+   */
+  private readonly steady = this.start('hands', 'CPU');
+  private rival: Helper | null = this.start('hands', 'GPU');
+  private rivalWon = false;
+
+  private readonly extras = new Map<Extra, Helper>();
+  private readonly wanted = new Set<Extra>();
   private look: Look | null = null;
   private lastBody = 0;
 
-  constructor() {
-    // The processor answers within half a second. The graphics chip is faster
-    // once it runs, but can take several seconds to get there.
-    this.add('hands', new Helper('hands', 'CPU'));
-    this.rival = new Helper('hands', 'GPU');
-    this.rival.onAnswer = (_, answer) => this.judge(answer as Answers['hands']);
-    this.rival.onChange = () => {
-      if (this.rival?.state === 'failed') this.rival = null;
-    };
-  }
-
   /** Hands always run. The others only when an effect asks for them. */
-  want(kinds: Iterable<TrackerKind>) {
+  want(kinds: Iterable<Extra>) {
     this.wanted.clear();
     for (const kind of kinds) {
       this.wanted.add(kind);
-      if (!this.helpers.has(kind)) this.add(kind, new Helper(kind, 'CPU'));
+      if (!this.extras.has(kind)) this.extras.set(kind, this.start(kind, 'CPU'));
     }
   }
 
+  /** The hand tracker in charge. */
+  private get hands(): Helper {
+    const { steady, rival } = this;
+    if (rival && (steady.state === 'failed' || (this.rivalWon && !this.spareGraphics))) return rival;
+    return steady;
+  }
+
   get handsReady() {
-    const { state } = this.helpers.get('hands')!;
+    const { state } = this.hands;
     return state === 'idle' || state === 'busy';
   }
 
   get failed() {
-    return this.helpers.get('hands')!.state === 'failed' && !this.rival;
+    return this.hands.state === 'failed';
   }
 
   /** Can the hand tracker take a picture right now? */
   get free() {
-    return this.look === null && this.helpers.get('hands')!.state === 'idle';
+    return this.look === null && this.hands.state === 'idle';
   }
 
   /** What each tracker costs, for the numbers on screen. */
   get paces(): { kind: TrackerKind; processor: string; ms: number }[] {
-    return [...this.helpers].map(([kind, { processor, pace }]) => ({ kind, processor, ms: pace }));
+    const extras = [...this.extras.values()].filter(({ kind }) => this.wanted.has(kind as Extra));
+    return [this.hands, ...extras].map(({ kind, processor, pace }) => ({ kind, processor, ms: pace }));
   }
 
   /** Shows a picture to every tracker that is wanted and has time. */
   async offer(id: number, time: number, copy: Copy) {
-    const hands = this.helpers.get('hands')!;
-    const look: Look = { seen: { id, time, hands: null }, waiting: new Set(['hands']) };
+    const { hands, rival } = this;
+    const look: Look = { seen: { id, time, hands: null }, waiting: new Set(['hands']), hands };
     this.look = look;
     const team = [hands];
-    const wanted = (kind: TrackerKind) => {
-      const helper = this.helpers.get(kind);
+    const wanted = (kind: Extra) => {
+      const helper = this.extras.get(kind);
       return !this.handsOnly && this.wanted.has(kind) && helper?.state === 'idle' ? helper : null;
     };
     for (const kind of ['face', 'person'] as const) {
@@ -107,30 +117,35 @@ export class Trackers {
       this.lastBody = time;
       team.push(body);
     }
-    if (this.rival?.state === 'idle') team.push(this.rival);
+    const trying = rival !== null && rival !== hands && !this.rivalWon && !this.spareGraphics;
+    if (trying && rival.state === 'idle') team.push(rival);
     for (const helper of team) helper.state = 'busy';
     await Promise.all(team.map(async (helper) => helper.look(id, time, await copy())));
   }
 
   end() {
-    this.rival?.end();
-    for (const helper of this.helpers.values()) helper.end();
+    for (const helper of [this.steady, this.rival, ...this.extras.values()]) helper?.end();
   }
 
-  private add(kind: TrackerKind, helper: Helper) {
-    this.helpers.set(kind, helper);
+  private start(kind: TrackerKind, processor: 'CPU' | 'GPU'): Helper {
+    const helper = new Helper(kind, processor);
     helper.onChange = () => {
       if (helper.state === 'failed') {
-        if (kind === 'hands' && this.rival) this.promote();
-        this.settle(kind);
+        if (kind !== 'hands' || helper === this.look?.hands) this.settle(kind);
+        if (helper === this.rival) this.rival = null;
       }
       this.onChange();
     };
     helper.onAnswer = (id, answer) => {
       if (kind === 'body') return this.onBody(answer as Answers['body']);
-      if (this.look?.seen.id === id) Object.assign(this.look.seen, { [kind]: answer });
-      this.settle(kind);
+      const { look } = this;
+      if (look?.seen.id === id && (kind !== 'hands' || helper === look.hands)) {
+        Object.assign(look.seen, { [kind]: answer });
+        this.settle(kind);
+      }
+      if (helper === this.rival && !this.rivalWon) this.judge(answer as Answers['hands']);
     };
+    return helper;
   }
 
   private settle(kind: TrackerKind) {
@@ -146,25 +161,9 @@ export class Trackers {
     if (!rival) return;
     if (!count) rival.times.length = 0;
     if (rival.times.length < TRIALS) return;
-    if (rival.pace < this.helpers.get('hands')!.pace * CLEARLY_FASTER) this.promote();
-    else {
-      rival.end();
-      this.rival = null;
-    }
-  }
-
-  private promote() {
-    const winner = this.rival!;
+    this.rivalWon = rival.pace < this.steady.pace * CLEARLY_FASTER;
+    if (this.rivalWon) return;
+    rival.end();
     this.rival = null;
-    const old = this.helpers.get('hands')!;
-    this.add('hands', winner);
-    // Let a look that is under way finish before the old worker goes.
-    if (old.state === 'busy') {
-      const finish = old.onAnswer;
-      old.onAnswer = (id, answer, ms) => {
-        finish(id, answer, ms);
-        old.end();
-      };
-    } else old.end();
   }
 }

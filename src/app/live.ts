@@ -23,6 +23,8 @@ export class LiveSource implements Source {
   private readonly unhook: () => void;
   private locked = false;
   private active = false;
+  /** A picture came in while the trackers were still busy with the last one. */
+  private missed = false;
   private tracked: Slot = 0;
   private count = 0;
   private face: Face | null = null;
@@ -42,8 +44,9 @@ export class LiveSource implements Source {
     this.unhook = eachPicture(video, () => void this.look());
   }
 
-  want(needs: EffectKind['needs']) {
+  serve({ needs, heavy = false }: EffectKind) {
     this.trackers.want(needs);
+    this.trackers.spareGraphics = heavy;
     if (!needs.includes('face')) this.face = null;
     if (!needs.includes('body')) this.body = null;
     if (!needs.includes('person')) this.stage.setPerson(null);
@@ -63,7 +66,10 @@ export class LiveSource implements Source {
 
   private async look() {
     const { trackers, stage, locked } = this;
-    if (!trackers.free && locked) return;
+    if (!trackers.free && locked) {
+      this.missed = true;
+      return;
+    }
     const time = performance.now() / 1000;
     // One frozen picture for the screen and for every tracker.
     const picture = await freeze(this.camera.video);
@@ -89,6 +95,11 @@ export class LiveSource implements Source {
     if (face !== undefined) this.face = toFace(face, aspect, mirror);
     if (person) stage.setPerson(person);
     this.give({ time, hands: found, face: this.face, body: this.body });
+    // Waiting for the next picture would waste most of a camera frame.
+    if (this.missed) {
+      this.missed = false;
+      void this.look();
+    }
   }
 }
 

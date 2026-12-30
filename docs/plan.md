@@ -17,6 +17,7 @@ The name comes from Japanese folklore. A *kitsune no mado*, or fox's window, is 
 | Refuse every request to another site | MediaPipe reports usage to Google about once a minute. No pictures, but still not something this page should do. |
 | The skull is sculpted in code | No model file and no asset licence. It is baked into a 3D texture at start-up and X-rayed ray by ray, so thick bone is bright and thin bone is not. |
 | DCT-Net for anime | The only model found with real anime faces and a permissive licence on both code and weights. |
+| Our own WebGL2 code to run that network | It is only 18 convolutions. This saves an 11 MB runtime, works without WebGPU, and lets the work be spread over several screen refreshes. One face takes 22 ms of graphics time on an M2. |
 
 ## Phases
 

@@ -18,8 +18,8 @@ export interface Source {
   readonly mirror: boolean;
   /** Called once per drawn frame, just before drawing. */
   tick?(time: number): void;
-  /** Tells the source what the current effect needs, besides hands. */
-  want(needs: EffectKind['needs']): void;
+  /** Tells the source which effect is on, so it can look for what that needs. */
+  serve(effect: EffectKind): void;
   /** Are two hands up, or is a window open? If not, only hands matter. */
   watch(active: boolean): void;
   stop(): void;

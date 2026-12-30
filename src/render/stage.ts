@@ -13,6 +13,8 @@ export type Slot = 0 | 1 | 2;
 /** Draws the camera picture and the window on one canvas. */
 export class Stage {
   readonly gl: GL;
+  /** Can this device draw into half floats? Almost all can. */
+  readonly halfFloats: boolean;
   /** Where the person is: white on the person, black elsewhere. */
   readonly person: WebGLTexture;
   hasPerson = false;
@@ -40,9 +42,8 @@ export class Stage {
       powerPreference: 'high-performance',
     });
     if (!gl) throw new Error('This browser has no WebGL2');
-    // Needed to add up bone thickness in half floats.
-    gl.getExtension('EXT_color_buffer_float');
-    gl.getExtension('EXT_color_buffer_half_float');
+    // Bones and the anime network are drawn into half floats.
+    this.halfFloats = Boolean(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'));
     this.gl = gl;
     const blank = (format: number, layout: number, bytes: number[]) => {
       const texture = makeTexture(gl);

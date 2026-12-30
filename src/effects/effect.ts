@@ -33,5 +33,7 @@ export interface EffectKind {
   hint: string;
   /** Trackers that must run while this effect is on. Hands always run. */
   needs: readonly ('face' | 'body' | 'person')[];
+  /** It keeps the graphics chip busy, so the trackers should leave that alone. */
+  heavy?: boolean;
   create(gl: GL, stage: Stage): Effect;
 }

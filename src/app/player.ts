@@ -39,7 +39,7 @@ export class Player {
   set effect(kind: EffectKind) {
     this.next = kind;
     this.stage.effect(kind);
-    this.source?.want(kind.needs);
+    this.source?.serve(kind);
   }
 
   /** Switches to another source. `make` gets what it needs to report back. */
@@ -47,11 +47,12 @@ export class Player {
     this.source?.stop();
     this.gesture.release();
     this.moment = NOTHING;
+    this.stage.setPerson(null);
     const source = make(this.stage, (moment) => this.take(moment));
     this.source = source;
     this.stage.aspect = source.aspect;
     this.stage.mirror = source.mirror;
-    source.want(this.next.needs);
+    source.serve(this.next);
     this.fit();
   }
 

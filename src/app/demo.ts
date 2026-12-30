@@ -27,7 +27,7 @@ export class DemoSource implements Source {
     private readonly give: (moment: Moment) => void,
   ) {}
 
-  want(needs: EffectKind['needs']) {
+  serve({ needs }: EffectKind) {
     this.wantsPerson = needs.includes('person');
     if (!this.wantsPerson) this.stage.setPerson(null);
   }
