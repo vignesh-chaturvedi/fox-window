@@ -63,7 +63,7 @@ export class Program {
       const at = gl.getUniformLocation(handle, info.name);
       if (!at) continue;
       this.slots.set(name, { at, type: info.type, size: info.size });
-      if (info.type === gl.SAMPLER_2D || info.type === gl.SAMPLER_3D || info.type === gl.SAMPLER_2D_ARRAY) {
+      if (info.type === gl.SAMPLER_2D || info.type === gl.SAMPLER_3D || info.type === gl.SAMPLER_2D_ARRAY || info.type === gl.SAMPLER_2D_SHADOW) {
         this.units.set(name, unit++);
       }
     }
@@ -185,19 +185,22 @@ export class Target {
   }
 }
 
-/** A target whose edges are drawn with several samples per pixel. */
+/** A target whose edges are drawn with several samples per pixel, and with depth if asked for. */
 export class SmoothTarget extends Target {
   private readonly many: WebGLFramebuffer;
   private readonly samples: number;
   private readonly store: WebGLRenderbuffer;
+  private readonly depth: WebGLRenderbuffer | null;
 
   constructor(
     private readonly gl2: GL,
     private readonly kind: number,
+    deep = false,
   ) {
     super(gl2, kind);
     this.many = gl2.createFramebuffer()!;
     this.store = gl2.createRenderbuffer()!;
+    this.depth = deep ? gl2.createRenderbuffer() : null;
     const possible = gl2.getInternalformatParameter(gl2.RENDERBUFFER, kind, gl2.SAMPLES) as Int32Array | null;
     this.samples = Math.min(4, possible?.[0] ?? 0);
   }
@@ -205,12 +208,19 @@ export class SmoothTarget extends Target {
   override size(width: number, height: number) {
     const [w, h] = [this.width, this.height];
     super.size(width, height);
-    if (this.samples && (w !== this.width || h !== this.height)) {
-      const { gl2: gl } = this;
+    if (w === this.width && h === this.height) return this;
+    const { gl2: gl, samples } = this;
+    if (samples) {
       gl.bindRenderbuffer(gl.RENDERBUFFER, this.store);
-      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, this.kind, this.width, this.height);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, this.kind, this.width, this.height);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.many);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, this.store);
+    }
+    if (this.depth) {
+      gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH24_STENCIL8, this.width, this.height);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, samples ? this.many : this.buffer);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, this.depth);
     }
     return this;
   }

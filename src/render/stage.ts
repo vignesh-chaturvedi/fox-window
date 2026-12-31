@@ -19,6 +19,8 @@ export class Stage {
   /** Where the person is: white on the person, black elsewhere. */
   readonly person: WebGLTexture;
   hasPerson = false;
+  /** Random numbers for `noise` in common.glsl. */
+  private readonly noise: WebGLTexture;
   private personOf = 0;
   /** Goes up by one with every new picture on show. */
   picture = 0;
@@ -49,7 +51,7 @@ export class Stage {
       powerPreference: 'high-performance',
     });
     if (!gl) throw new Error('This browser has no WebGL2');
-    // Bones and the anime network are drawn into half floats.
+    // Bones are added up in half floats.
     this.halfFloats = Boolean(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'));
     this.gl = gl;
     const blank = (format: number, layout: number, bytes: number[]) => {
@@ -61,6 +63,8 @@ export class Stage {
     this.slots = [dark(), dark(), dark()];
     this.person = blank(gl.R8, gl.RED, [255]);
     this.ink = new Ink(gl);
+    this.noise = makeTexture(gl, { wrap: gl.REPEAT });
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, crypto.getRandomValues(new Uint8Array(65536)));
   }
 
   /** The camera picture on show. */
@@ -185,17 +189,18 @@ export class Stage {
       ...this.basics(time),
       uCorner: view.corners.flatMap(({ x, y }) => [x, y]),
       uOpen: view.openness,
-      uFlash: this.pulse > 0.01 ? this.pulse : 0,
+      uFlash: this.pulse > 0.01 && !effect.ownFlash ? this.pulse : 0,
       uSharpen: 0.35,
       uTexel: [this.aspect / this.pictureWidth, this.aspect / this.pictureWidth],
       ...effect.uniforms?.(frame),
     });
-    program.texture('uVideo', this.video);
+    program.texture('uVideo', this.video).texture('uNoise', this.noise);
     for (const [name, [texture, target]] of Object.entries(effect.textures?.(frame) ?? {})) {
       program.texture(name, texture, target);
     }
     program.fill(this.view);
     this.ink.begin(canvas.width, canvas.height, this.view);
-    drawHud(this.ink, { view, marks: this.marks, label: this.named ? kind.name.toUpperCase() : '' });
+    const marks = effect.hasHands && view.fullness > 0.5 ? 'none' : this.marks;
+    drawHud(this.ink, { view, marks, label: this.named ? kind.name.toUpperCase() : '' });
   }
 }

@@ -12,9 +12,10 @@
  * Lengths in the archive are in millimetres: x to the body's left, y to the
  * back, z up.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join as path } from 'node:path';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { packer } from './pack.mjs';
 
 const [source, target] = process.argv.slice(2);
 if (!source || !target) throw new Error('Usage: node scripts/make-skeleton.mjs folder-with-obj-files public/models/skeleton.bin');
@@ -393,16 +394,7 @@ part('forearm', [{ mesh: map(merge([simplify(radius, 0.5, 0.25), simplify(ulna, 
 
 // File --------------------------------------------------------------------------
 
-/** Small numbers take one byte, larger ones more. The sign goes into the lowest bit. */
-const bytes = [];
-const put = (value) => {
-  let n = value < 0 ? -value * 2 - 1 : value * 2;
-  while (n > 127) {
-    bytes.push((n & 127) | 128);
-    n >>>= 7;
-  }
-  bytes.push(n);
-};
+const pack = packer();
 const STEPS = 16383;
 
 const list = parts.map(({ name, pieces }) => {
@@ -425,31 +417,13 @@ const list = parts.map(({ name, pieces }) => {
   const low = [0, 1, 2].map((k) => points.reduce((m, p) => Math.min(m, p[k]), Infinity));
   const high = [0, 1, 2].map((k) => points.reduce((m, p) => Math.max(m, p[k]), -Infinity));
   const step = Math.max(...high.map((h, k) => h - low[k])) / STEPS;
-  const start = bytes.length;
-  for (let k = 0, last = 0; k < 3; k++, last = 0) {
-    for (const p of points) {
-      const v = Math.round((p[k] - low[k]) / step);
-      put(v - last);
-      last = v;
-    }
-  }
-  let newest = 0;
-  for (const i of indices) {
-    put(newest - i);
-    if (i === newest) newest++;
-  }
-  let last = 0;
-  for (const p of piece) {
-    put(p - last);
-    last = p;
-  }
-  return { name, points: count, indices: indices.length, low, step, bytes: bytes.length - start, pieces: pieces.map(({ wall, core }) => [wall, core]) };
+  const start = pack.length;
+  for (let k = 0; k < 3; k++) pack.column(points.map((p) => Math.round((p[k] - low[k]) / step)));
+  pack.corners(indices);
+  pack.column(piece);
+  return { name, points: count, indices: indices.length, low, step, bytes: pack.length - start, pieces: pieces.map(({ wall, core }) => [wall, core]) };
 });
-const tidy = (value) => (typeof value === 'number' ? Number(value.toPrecision(7)) : value);
-const head = Buffer.from(JSON.stringify({ parts: list, ...extra }, (_, value) => tidy(value)));
-const length = Buffer.alloc(4);
-length.writeUInt32LE(head.length);
-writeFileSync(target, Buffer.concat([length, head, Buffer.from(bytes)]));
+const length = pack.save(target, { parts: list, ...extra });
 const triangles = list.reduce((sum, { indices }) => sum + indices / 3, 0);
-console.log(`${list.length} parts, ${list.reduce((sum, { points }) => sum + points, 0)} points, ${triangles} triangles, ${((head.length + bytes.length) / 1e6).toFixed(2)} MB`);
+console.log(`${list.length} parts, ${list.reduce((sum, { points }) => sum + points, 0)} points, ${triangles} triangles, ${(length / 1e6).toFixed(2)} MB`);
 console.log(list.map(({ name, indices }) => `${name} ${indices / 3}`).join(', '));

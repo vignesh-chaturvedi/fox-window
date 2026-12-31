@@ -25,16 +25,17 @@ The first time you turn the camera on, the page fetches 10 to 20 MB of trackers.
 
 | | | |
 | --- | --- | --- |
-| ![X-ray](docs/effects/xray.webp) **X-ray**<br>Your skull, jaw, ribs and hand bones | ![Anime](docs/effects/anime.webp) **Anime**<br>You, drawn by a neural network | ![Kitsune](docs/effects/kitsune.webp) **Kitsune**<br>A fox mask, a shrine and fox fire |
-| ![Manga](docs/effects/manga.webp) **Manga**<br>Ink, dots and speed lines | ![Neon](docs/effects/neon.webp) **Neon**<br>Bent glass tubes | ![Thermal](docs/effects/thermal.webp) **Thermal**<br>A heat camera |
-| ![Vanish](docs/effects/vanish.webp) **Vanish**<br>You, as clear as glass | ![The past](docs/effects/past.webp) **The past**<br>You, two seconds ago | ![Code rain](docs/effects/rain.webp) **Code rain**<br>You, made of falling symbols |
+| ![X-ray](docs/effects/xray.webp) **X-ray**<br>Your skull, jaw, ribs and hand bones | ![Sorcerer](docs/effects/sorcerer.webp) **Sorcerer**<br>Silver hair, burning eyes and an endless void | ![Oni](docs/effects/oni.webp) **Oni**<br>Horns, war paint and a blood-red moon |
+| ![Kitsune](docs/effects/kitsune.webp) **Kitsune**<br>A fox mask, a shrine and fox fire | ![Manga](docs/effects/manga.webp) **Manga**<br>Ink, dots and speed lines | ![Neon](docs/effects/neon.webp) **Neon**<br>Bent glass tubes |
+| ![Thermal](docs/effects/thermal.webp) **Thermal**<br>A heat camera | ![Vanish](docs/effects/vanish.webp) **Vanish**<br>You, as clear as glass | ![The past](docs/effects/past.webp) **The past**<br>You, two seconds ago |
+| ![Code rain](docs/effects/rain.webp) **Code rain**<br>You, made of falling symbols |
 
 ## How it works
 
 - **The window sits exactly on your fingertips.** Each camera picture waits for its own tracking result before it is shown, so the two can never drift apart.
 - **The page stays at 60 frames a second** on a MacBook Air M2. The trackers for hands, face and body ([MediaPipe](https://github.com/google-ai-edge/mediapipe)) run in workers of their own.
 - **The skeleton is a real one.** Every bone comes from the scans of [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/), an anatomy atlas, and is moved by the points tracked on your face, hands and shoulders. The picture adds up how much bone lies behind each pixel, the way an X-ray does.
-- **The anime face is a real neural network.** [DCT-Net](https://github.com/menyifang/DCT-Net) runs in plain WebGL2 shaders, without a machine learning library. One face takes about 22 ms, spread over several screen refreshes.
+- **The anime characters are you.** Both are original designs, drawn as 3D figures in WebGL2 with hard shadows and ink lines. They turn, blink, smile and roar with you, and every joint of their fingers sits on yours. Fill the whole picture to see it.
 - **Nothing is sent anywhere.** The page and its workers refuse every request to another site.
 
 More in the [build plan](docs/plan.md) and the [research](docs/research.md) behind it.
@@ -82,4 +83,4 @@ In Japanese folklore, a *kitsune no mado*, or fox's window, is a window made wit
 
 ## License
 
-[MIT](LICENSE) for the code. The trackers, the anime network and the title font are by others and keep their own licenses, listed in [NOTICE](NOTICE). The anime network was trained by its authors on faces collected from the internet.
+[MIT](LICENSE) for the code. The trackers, the bones, the figure under the anime characters and the title font are by others and keep their own licenses, listed in [NOTICE](NOTICE).

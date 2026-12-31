@@ -1,7 +1,8 @@
 import type { Point } from '../../gesture/geometry';
 import { HAND, type Hand } from '../../gesture/hand';
 import { HALF_VIEW, type Body, type Face } from '../../tracking/types';
-import type { Matrix, Placing, Skeleton, V3 } from './skeleton';
+import { add, cross, dot, mix, size, sub, times, unit, type V3 } from '../vector';
+import type { Matrix, Placing, Skeleton } from './skeleton';
 
 /**
  * Works out where every bone goes. Positions are in picture space with a third
@@ -9,14 +10,6 @@ import type { Matrix, Placing, Skeleton, V3 } from './skeleton';
  * heights. Only the head is seen through a real lens.
  */
 
-const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const times = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const size = (a: V3) => Math.hypot(a[0], a[1], a[2]);
-const unit = (a: V3): V3 => times(a, 1 / (size(a) || 1));
-const mix = (a: V3, b: V3, t: number): V3 => add(times(a, 1 - t), times(b, t));
 const matrix = (x: V3, y: V3, z: V3, at: V3): Matrix => new Float32Array([...x, 0, ...y, 0, ...z, 0, ...at, 1]);
 const move = (m: Matrix, [x, y, z]: V3): V3 => [0, 1, 2].map((r) => m[r]! * x + m[4 + r]! * y + m[8 + r]! * z + m[12 + r]!) as V3;
 

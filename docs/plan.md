@@ -1,6 +1,6 @@
 # Build plan
 
-Hold up both hands, stretch your thumbs and index fingers apart, and the shape between your four fingertips becomes a window. Whatever is behind it changes. If your face is behind it, you see your skull, or an anime version of yourself, or a fox mask at a night shrine.
+Hold up both hands, stretch your thumbs and index fingers apart, and the shape between your four fingertips becomes a window. Whatever is behind it changes. If your face is behind it, you see your skull, or an anime character who moves like you, or a fox mask at a night shrine.
 
 The name comes from Japanese folklore. A *kitsune no mado*, or fox's window, is a window made with your fingers that shows what is hidden. In Naoko Awa's story of the same name, a fox dyes a boy's thumbs and index fingers blue first. So here your fingertips turn blue too.
 
@@ -16,8 +16,8 @@ The name comes from Japanese folklore. A *kitsune no mado*, or fox's window, is 
 | Draw the frame that was tracked, not the newest one | The window then sits exactly on the fingertips, however fast they move. The price is about one camera frame of delay. |
 | Refuse every request to another site | MediaPipe reports usage to Google about once a minute. No pictures, but still not something this page should do. |
 | Real bones for the X-ray | From the BodyParts3D atlas, which is free to use with credit. A first version sculpted the skull in code, and it looked soft next to real anatomy. |
-| DCT-Net for anime | The only model found with real anime faces and a permissive licence on both code and weights. |
-| Our own WebGL2 code to run that network | It is only 18 convolutions. This saves an 11 MB runtime, works without WebGPU, and lets the work be spread over several screen refreshes. One face takes 22 ms of graphics time on an M2. |
+| Two anime characters of our own, as 3D figures | A first version let a neural network redraw your face. It looked like a cartoon of you, and nobody wants that. A character with its own hair, eyes and world does what fans expect, stays sharp at any size and costs less than a tenth of the graphics time. |
+| Hair, horns and fur made in code | They are the design. Generating them from curves makes them easy to change and adds nothing to the download. Only the face, hands and top come from a file of 350 kB. |
 
 ## Phases
 
@@ -29,8 +29,8 @@ Each phase ends with a commit on `main`. All six are done.
    *Done when* a new effect is one small file.
 3. **X-ray.** A skull that turns with your head and opens its jaw with yours, plus hand bones, neck, collar bones and ribs.
    *Done when* eyes sit in sockets, teeth on the mouth, and it draws in under 4 ms.
-4. **Anime.** DCT-Net on the GPU, with a drawn look for browsers that cannot run it. Also the fox mask at the shrine.
-   *Done when* the page stays smooth while the network runs.
+4. **Anime.** Characters who move like you, down to blinks and fingers. Also the fox mask at the shrine.
+   *Done when* they look like a frame from a series and the page stays smooth.
 5. **Using it.** Change effect by closing and reopening your hands, cut effects on the beat, stretch past the edges to take over the whole picture, take photos, and record video in wide or tall format.
    *Done when* a clip can be recorded and shared without touching anything else.
 6. **Shipping it.** End-to-end tests with a fake camera, a proper README, and a live page.
@@ -39,7 +39,7 @@ Each phase ends with a commit on `main`. All six are done.
 
 | | Target | Measured in Chrome |
 | --- | --- | --- |
-| Drawing, full HD | under 8 ms a frame | 1.1 to 3.5 ms, anime 8.4 ms with its network |
+| Drawing, full HD | under 8 ms a frame | 0.8 to 3 ms, anime 4.3 ms |
 | Page | 60 frames a second while tracking runs | 60, with every effect |
 | Camera pictures shown | as many as the camera gives | 25 to 29 a second out of 30 |
 | Window against fingertips | 0 frames behind | 0 |

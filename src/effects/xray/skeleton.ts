@@ -1,14 +1,15 @@
 import { Program, type GL } from '../../render/gl';
+import type { Packed } from '../packed';
+import type { V3 } from '../vector';
 
 /** Written by scripts/make-skeleton.mjs. */
-interface Head {
+export interface BoneFile {
   parts: {
     name: string;
     points: number;
     indices: number;
     low: [number, number, number];
     step: number;
-    bytes: number;
     /** Wall in millimetres and density of the core, for each kind of bone in it. */
     pieces: [wall: number, core: number][];
   }[];
@@ -21,8 +22,6 @@ interface Head {
   upperarm: number;
   forearm: number;
 }
-
-export type V3 = [number, number, number];
 
 interface Part {
   first: number;
@@ -112,19 +111,17 @@ const forNormals = (m: Matrix): { turn: Matrix; side: number } => {
 /** Real bones, ready to be drawn wherever they are needed. */
 export class Skeleton {
   /** Where bones belong, and how long they are. */
-  readonly facts: Omit<Head, 'parts'>;
+  readonly facts: Omit<BoneFile, 'parts'>;
   private readonly parts = new Map<string, Part>();
   private readonly array: WebGLVertexArrayObject;
   private readonly program: Program;
 
   constructor(
     private readonly gl: GL,
-    file: ArrayBuffer,
+    file: Packed<BoneFile>,
   ) {
-    const size = new DataView(file).getUint32(0, true);
-    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, size))) as Head;
-    this.facts = head;
-    const { vertices, indices } = this.unpack(head, new Uint8Array(file, 4 + size));
+    this.facts = file.head;
+    const { vertices, indices } = this.unpack(file);
 
     this.program = new Program(gl, FRAGMENT, VERTEX);
     this.array = gl.createVertexArray()!;
@@ -159,37 +156,16 @@ export class Skeleton {
     this.gl.bindVertexArray(null);
   }
 
-  /** Undoes the packing: steps from one number to the next, small ones in one byte. */
-  private unpack({ parts }: Head, bytes: Uint8Array<ArrayBuffer>) {
+  private unpack(file: Packed<BoneFile>) {
+    const { parts } = file.head;
     const vertices = new Float32Array(parts.reduce((n, p) => n + p.points, 0) * FLOATS);
     const indices = new Uint32Array(parts.reduce((n, p) => n + p.indices, 0));
-    let at = 0;
-    const take = () => {
-      let n = 0;
-      for (let shift = 0; ; shift += 7) {
-        const byte = bytes[at++]!;
-        n |= (byte & 127) << shift;
-        if (byte < 128) return n & 1 ? -((n + 1) >> 1) : n >> 1;
-      }
-    };
     let [vertex, index] = [0, 0];
     for (const { name, points, indices: count, low, step, pieces } of parts) {
       const start = vertex * FLOATS;
-      for (let k = 0; k < 3; k++) {
-        for (let i = 0, value = 0; i < points; i++) {
-          value += take();
-          vertices[start + i * FLOATS + k] = low[k]! + value * step;
-        }
-      }
-      for (let i = 0, newest = 0; i < count; i++) {
-        const which = newest - take();
-        if (which === newest) newest++;
-        indices[index + i] = vertex + which;
-      }
-      for (let i = 0, value = 0; i < points; i++) {
-        value += take();
-        vertices.set(pieces[value]!, start + i * FLOATS + 6);
-      }
+      for (let k = 0; k < 3; k++) file.column(points, (value, i) => (vertices[start + i * FLOATS + k] = low[k]! + value * step));
+      file.corners(count, (point, i) => (indices[index + i] = vertex + point));
+      file.column(points, (piece, i) => vertices.set(pieces[piece]!, start + i * FLOATS + 6));
       // Normals: the sum of the faces around each point, large ones counting more.
       for (let i = index; i < index + count; i += 3) {
         const [a, b, c] = [indices[i]! * FLOATS, indices[i + 1]! * FLOATS, indices[i + 2]! * FLOATS];

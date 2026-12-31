@@ -3,21 +3,16 @@ import { measureHand } from '../../gesture/hand';
 import { SmoothTarget, type GL } from '../../render/gl';
 import type { Stage } from '../../render/stage';
 import type { Effect, EffectFrame, EffectKind } from '../effect';
+import { Packed } from '../packed';
 import { invert, measureFace } from './fit';
 import { elbowOf, placeForearm, placeHand, placeHead, placeTorso, type Placed } from './pose';
-import { Skeleton } from './skeleton';
+import { Skeleton, type BoneFile } from './skeleton';
 import filmSource from './xray.glsl?raw';
 
 /** How far a jaw swings when the tracker says it is wide open, in radians. */
 const WIDEST = 0.5;
 /** Teeth hardly ever touch while the lips are closed. */
 const AT_REST = 0.015;
-
-const load = async () => {
-  const response = await fetch(new URL('models/skeleton.bin', document.baseURI));
-  if (!response.ok) throw new Error(`The server answered ${response.status}`);
-  return response.arrayBuffer();
-};
 
 export const xray: EffectKind = {
   id: 'xray',
@@ -26,7 +21,7 @@ export const xray: EffectKind = {
   needs: ['face', 'person', 'body'],
   create(gl: GL, stage: Stage): Effect {
     let skeleton: Skeleton | null = null;
-    load().then(
+    Packed.load<BoneFile>('skeleton.bin').then(
       (file) => (skeleton = new Skeleton(gl, file)),
       (error: unknown) => console.warn('The skeleton did not load.', error),
     );

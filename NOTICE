@@ -14,14 +14,15 @@ https://github.com/google-ai-edge/mediapipe
   - src/face/reference-face.ts, generated from canonical_face_model.obj
   - tests/fixtures/hands.mjpeg, made from its test picture left_hands.jpg
 
-DCT-Net
-Copyright (c) Alibaba, Inc. and its affiliates
-Licensed under the Apache License, Version 2.0
-https://github.com/menyifang/DCT-Net
-  - public/models/anime.bin, converted from cartoon_h.pb: the numbers of its
-    convolutions as half floats, in a new order (scripts/convert-anime.mjs)
-
 The full text of the Apache License is in licenses/Apache-2.0.txt.
+
+HairSample_Male, a sample model of VRoid Studio by pixiv Inc.
+Dedicated to the public domain under CC0 1.0
+https://github.com/madjin/vrm-samples
+https://creativecommons.org/publicdomain/zero/1.0/
+  - public/models/figure.bin: its face, neck, hands and hooded top, packed
+    (scripts/make-figure.mjs). Hair, horns, fur, colours, markings and scenes of
+    both characters were made for this project.
 
 BodyParts3D
 © The Database Center for Life Science

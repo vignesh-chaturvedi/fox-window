@@ -15,6 +15,7 @@ uniform float uAspect;   // width of the picture, in picture heights
 uniform float uMirror;   // 1 when the picture is shown like a mirror
 uniform float uPixel;    // size of one screen pixel in picture space
 uniform float uTime;
+uniform sampler2D uNoise;    // 256 x 256 random numbers, which repeat
 
 vec2 toTexture(vec2 at) {
   float x = at.x / uAspect;
@@ -33,9 +34,7 @@ float hash(vec2 p) {
 }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-             mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  return textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r;
 }
 float clouds(vec2 p) {
   float sum = 0.0, size = 0.5;

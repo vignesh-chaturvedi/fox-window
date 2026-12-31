@@ -3,6 +3,7 @@ import { makeTexture, Program, Target, type GL } from '../../render/gl';
 import type { Stage } from '../../render/stage';
 import { HALF_VIEW, type Face } from '../../tracking/types';
 import type { Effect, EffectFrame, EffectKind } from '../effect';
+import { cross, sub, unit, type V3 } from '../vector';
 import costumeSource from './costume.glsl?raw';
 import { paintMask } from './paint';
 import shrineSource from './shrine.glsl?raw';
@@ -25,7 +26,6 @@ void main() {
   gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, aAt.z, 1.0);
 }`;
 
-type V3 = [number, number, number];
 const FLAMES = 6;
 /** Far outside the picture and very small. */
 const NO_FLAMES = Array.from({ length: FLAMES }, () => [-9, -9, 0.01, -1]).flat();
@@ -49,13 +49,6 @@ const earSpot = (side: number, s: number, t: number, bend: V3): V3 => {
   ];
 };
 
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const minus = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const unit = (a: V3): V3 => {
-  const n = Math.hypot(...a) || 1;
-  return [a[0] / n, a[1] / n, a[2] / n];
-};
-
 /** The mask in its own space: how far each point stands off, and its slope. */
 const buildMask = () => {
   const count = FACE_POINTS.length / 3;
@@ -69,7 +62,7 @@ const buildMask = () => {
   const normals: V3[] = raised.map(() => [0, 0, 0]);
   for (let i = 0; i < FACE_TRIANGLES.length; i += 3) {
     const [a, b, c] = [FACE_TRIANGLES[i]!, FACE_TRIANGLES[i + 1]!, FACE_TRIANGLES[i + 2]!];
-    const n = cross(minus(raised[b]!, raised[a]!), minus(raised[c]!, raised[a]!));
+    const n = cross(sub(raised[b]!, raised[a]!), sub(raised[c]!, raised[a]!));
     for (const k of [a, b, c]) for (const axis of [0, 1, 2] as const) normals[k]![axis] += n[axis];
   }
   return { count, lift, normals: normals.map((n) => unit(n[2] < 0 ? [-n[0], -n[1], -n[2]] : n)) };
@@ -85,7 +78,7 @@ class Spring {
   update(head: V3, time: number): V3 {
     const dt = Math.min(0.05, Math.max(0, time - this.last));
     this.last = time;
-    const moved = this.head ? minus(head, this.head) : ([0, 0, 0] as V3);
+    const moved = this.head ? sub(head, this.head) : ([0, 0, 0] as V3);
     this.head = head;
     if (dt > 0) {
       for (const axis of [0, 1, 2] as const) {
@@ -185,7 +178,7 @@ export const kitsune: EffectKind = {
           for (let i = 0; i <= EAR_ACROSS; i++) {
             const [s, t] = [(i / EAR_ACROSS) * 2 - 1, j / EAR_UP];
             const p = earSpot(side, s, t, bend);
-            const n = cross(minus(earSpot(side, s + 0.02, t, bend), p), minus(earSpot(side, s, t + 0.02, bend), p));
+            const n = cross(sub(earSpot(side, s + 0.02, t, bend), p), sub(earSpot(side, s, t + 0.02, bend), p));
             const q = place(m, p);
             push(q.x, q.y, toDepth(q.depth), turn(unit(side < 0 ? [-n[0], -n[1], -n[2]] : n)), s, t, 1);
           }

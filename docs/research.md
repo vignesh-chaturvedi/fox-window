@@ -63,29 +63,38 @@ An X-ray is a sum: every bit of bone along the ray stops some light. So the shad
 
 ## Anime
 
+The first version used a neural network that redraws a face. These were the candidates:
+
 | Model | Look | Weights licence | Verdict |
 | --- | --- | --- | --- |
-| [DCT-Net anime](https://github.com/menyifang/DCT-Net) | Big eyes, clean skin, thin lines | [Apache-2.0](https://modelscope.cn/models/damo/cv_unet_person-image-cartoon_compound-models) | **Chosen.** 1.47 million parameters |
+| [DCT-Net anime](https://github.com/menyifang/DCT-Net) | Big eyes, clean skin, thin lines | [Apache-2.0](https://modelscope.cn/models/damo/cv_unet_person-image-cartoon_compound-models) | Built, then dropped |
 | [AnimeGANv2, PyTorch port](https://github.com/bryandlee/animegan2-pytorch) | Painted, normal eyes | MIT repository, weights not mentioned | Slower and less anime |
 | [AnimeGANv3](https://github.com/TachibanaYoshino/AnimeGANv3) | Flat cartoon | Non-commercial | No |
 | [White-box Cartoonization](https://github.com/SystemErrorWang/White-box-Cartoonization) | Flat cartoon | CC BY-NC-SA | No |
 | [VToonify](https://github.com/williamyang1991/VToonify) | Detailed portraits | Non-commercial | Far too big |
 | SD-Turbo | Anything | Conditional | 2.4 GB |
 
-DCT-Net's own model card says its anime faces were collected from the internet. The licence is clear, the origin of the training pictures is not, and the README should say so.
+DCT-Net ran in 22 ms per face, but all of these have the same flaw. They keep your face and draw it as a cartoon, while what people want is to *become* a character. So the characters are now 3D figures, moved by the same trackers.
 
-### Running it
+### Where the figure comes from
 
-The usual way is a runtime such as LiteRT.js or onnxruntime-web, which adds 11 MB or more and prefers WebGPU. DCT-Net's network is only 18 convolutions, so it runs in WebGL2 shaders written for this project instead.
+| Source | Licence | Verdict |
+| --- | --- | --- |
+| Characters from a series | Copyright of their makers | No. The characters here are original designs in that style. |
+| [VRoid sample models](https://github.com/madjin/vrm-samples), such as HairSample_Male | [CC0](https://creativecommons.org/publicdomain/zero/1.0/), written into the files | **Chosen** for face, hands and top |
+| AvatarSample A, B and C from the same collection | "Other" | No |
 
-| Version | One 288 x 288 face, measured |
-| --- | --- |
-| Every layer in textures of its own size | 36.7 ms |
-| Small layers side by side in one larger texture | **21.9 ms** |
+Only 350 kB of it is used. The face is made to look older, and hair, horns, fur, eyes, markings and scenes are made in code.
 
-The numbers of both are the same. The second is faster because graphics chips hand out work by area. A 72 x 72 picture is only a few tiles, so most cores sat idle. The result matches a plain calculation of the same network to within 0.01 on a scale from -1 to 1.
+### What makes it look drawn
 
-The network ends with a guided filter, which describes its picture as a change to the camera picture, piece by piece. Applying those changes to the full-size camera picture gives sharp edges from a small network.
+- Two or three flat tones with an edge of one pixel, instead of soft shading.
+- The face is lit as if it were a smooth egg. Real normals give a blotchy face.
+- Shadows of hair on skin come from a shadow map with a hard threshold.
+- Ink lines are the figure itself, drawn once more, slightly larger and inside out.
+- The lens is flatter than a real one that close. Webcams make noses big, and drawings do not have that.
+- Eyes and brows show faintly through the hair in front of them.
+- Two frames in black and white when the window opens.
 
 ## The gesture
 
