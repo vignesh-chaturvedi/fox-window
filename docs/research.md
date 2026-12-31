@@ -51,15 +51,15 @@ Since version 1.0, MediaPipe reports usage to `odml.pa.googleapis.com` about onc
 
 Measured with the timer shortened: without the guard, one POST left the browser. With it, none did.
 
-## The skull
+## The skeleton
 
 | Option | Verdict |
 | --- | --- |
-| A free 3D model | Good ones exist, such as [this CC0 skull](https://opengameart.org/content/brain-and-skull) with a separate jaw. Shading a surface looks more like a glass skull than an X-ray. |
 | A skull picture stretched over the face points | Never slips, but has no depth, no top of the head and no jaw. |
-| **A skull sculpted in code** | Chosen. Written as distances in centimetres, in the same space as MediaPipe's reference face, with walls, sinuses, tooth roots and a jaw of its own. Baking takes about 0.4 s. |
+| A skull sculpted in code | Built first, then dropped. It turned and opened its jaw, but looked soft and simple next to real anatomy. |
+| **Scanned bones** | **Chosen.** [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html) has every bone and tooth as a separate mesh, free to use with credit. |
 
-An X-ray is a sum: every bit of bone along the ray stops some light. So the shader walks a ray through the baked skull and adds up what it meets. Rims come out bright and sockets dark without any painting. Rib, spine and hand proportions follow measurements of [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html).
+An X-ray is a sum: every bit of bone along the ray stops some light. So each bone is drawn as its thickness, back side minus front side, and all of them are added up. Rims come out bright and sockets dark without any painting. The jaw swings with yours, and every finger bone sits between two tracked joints.
 
 ## Anime
 
@@ -95,6 +95,20 @@ Only 350 kB of it is used. The face is made to look older, and hair, horns, fur,
 - The lens is flatter than a real one that close. Webcams make noses big, and drawings do not have that.
 - Eyes and brows show faintly through the hair in front of them.
 - Two frames in black and white when the window opens.
+
+## Sharp edges
+
+The first round of effects was made of blurs, thresholds and glow. At full resolution that looks cheap. What replaced it:
+
+- **The outline of the person** comes from the tracker as 256 × 256 pixels. A [guided filter](https://arxiv.org/abs/1505.00996) works out how it depends on colour in every small neighbourhood, and applies that rule to the full camera picture. That costs three tiny passes and gives single strands of hair.
+- **Lines** are found across the direction in which things run and joined up along it, as in [Coherent Line Drawing](https://doi.org/10.1145/1274871.1274878) and [XDoG](https://doi.org/10.1016/j.cag.2012.03.004). For Neon, the crest of every edge is located to a fraction of a pixel, so each tube has the same width however strong the edge is.
+- **Eyes, brows, lips and jaw** are drawn from the tracked points. They stay clean in bad light, where the picture is not.
+- **Webcam noise** makes thin lines flicker. Where nothing moves, a picture is mixed with the ones before it.
+- **Brightness** is measured against the skin in the picture, so that dark rooms and all skin colours work the same way.
+
+Heat alone has no outlines. Real heat cameras therefore [press the edges of a normal camera into the picture](https://www.flir.com/discover/professional-tools/what-is-msx/), and Thermal does the same. Of the spots measured in [a study of healthy adults](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9804027/), the inner corners of the eyes were the warmest, so that is where the mark sits.
+
+A clear glass version of you was also built. It needs to know the room behind you, which a camera cannot see while you sit still. Chrome only needs your shape.
 
 ## The gesture
 

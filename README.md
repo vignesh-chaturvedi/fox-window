@@ -6,7 +6,7 @@ Make a window with your fingers, hold it up to your face, and see what is really
 
 No install and no account. Your video never leaves your device.
 
-[![Two hands open a glowing window in front of a face. Inside it the face turns into a skull, an anime drawing, a fox mask, manga, neon, a heat picture, glass and falling code](docs/hero.webp)](https://vignesh-chaturvedi.github.io/fox-window/)
+[![Two hands open a window in front of a face. Inside it the face turns into a skull, two anime characters, a measured 3D scan, neon tubes, a fox mask, a heat picture, manga and liquid metal](docs/hero.webp)](https://vignesh-chaturvedi.github.io/fox-window/)
 
 The person in these pictures is drawn. With your camera on, it is you.
 
@@ -26,9 +26,11 @@ The first time you turn the camera on, the page fetches 10 to 20 MB of trackers.
 | | | |
 | --- | --- | --- |
 | ![X-ray](docs/effects/xray.webp) **X-ray**<br>Your skull, jaw, ribs and hand bones | ![Sorcerer](docs/effects/sorcerer.webp) **Sorcerer**<br>Silver hair, burning eyes and an endless void | ![Oni](docs/effects/oni.webp) **Oni**<br>Horns, war paint and a blood-red moon |
-| ![Kitsune](docs/effects/kitsune.webp) **Kitsune**<br>A fox mask, a shrine and fox fire | ![Manga](docs/effects/manga.webp) **Manga**<br>Ink, dots and speed lines | ![Neon](docs/effects/neon.webp) **Neon**<br>Bent glass tubes |
-| ![Thermal](docs/effects/thermal.webp) **Thermal**<br>A heat camera | ![Vanish](docs/effects/vanish.webp) **Vanish**<br>You, as clear as glass | ![The past](docs/effects/past.webp) **The past**<br>You, two seconds ago |
-| ![Code rain](docs/effects/rain.webp) **Code rain**<br>You, made of falling symbols |
+| ![Scan](docs/effects/scan.webp) **Scan**<br>Your face, measured point by point | ![Kitsune](docs/effects/kitsune.webp) **Kitsune**<br>A fox mask, a shrine and fox fire | ![Manga](docs/effects/manga.webp) **Manga**<br>Pen lines, screentone and speed lines |
+| ![Neon](docs/effects/neon.webp) **Neon**<br>Bent glass tubes | ![Thermal](docs/effects/thermal.webp) **Thermal**<br>Like a heat camera, down to a cold nose | ![Chrome](docs/effects/chrome.webp) **Chrome**<br>You, in liquid metal |
+| ![The past](docs/effects/past.webp) **The past**<br>You on old film, two seconds ago | ![Code rain](docs/effects/rain.webp) **Code rain**<br>You, made of falling symbols |
+
+What Scan writes next to your face is measured. The degrees in Thermal are for show, because a normal camera cannot feel heat.
 
 ## How it works
 
@@ -36,6 +38,7 @@ The first time you turn the camera on, the page fetches 10 to 20 MB of trackers.
 - **The page stays at 60 frames a second** on a MacBook Air M2. The trackers for hands, face and body ([MediaPipe](https://github.com/google-ai-edge/mediapipe)) run in workers of their own.
 - **The skeleton is a real one.** Every bone comes from the scans of [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/), an anatomy atlas, and is moved by the points tracked on your face, hands and shoulders. The picture adds up how much bone lies behind each pixel, the way an X-ray does.
 - **The anime characters are you.** Both are original designs, drawn as 3D figures in WebGL2 with hard shadows and ink lines. They turn, blink, smile and roar with you, and every joint of their fingers sits on yours. Fill the whole picture to see it.
+- **Edges are as sharp as your camera.** The tracker only knows a rough outline of you, so the page refines it against the full picture, down to strands of hair. Everything is drawn at the resolution of your screen.
 - **Nothing is sent anywhere.** The page and its workers refuse every request to another site.
 
 More in the [build plan](docs/plan.md) and the [research](docs/research.md) behind it.
@@ -75,7 +78,7 @@ export const sunset: EffectKind = {
 };
 ```
 
-Add it to the list in `src/effects/index.ts`, and put a small square preview in `public/effects/sunset.webp`. If it needs to know where the face, body or outline of the person is, say so in `needs`. [Neon](src/effects/neon.ts) and [thermal](src/effects/thermal.ts) are good ones to read next.
+Add it to the list in `src/effects/index.ts`, and put a small square preview in `public/effects/sunset.webp`. If it needs to know where the face, body or outline of the person is, say so in `needs`. [The past](src/effects/past.ts) and [neon](src/effects/neon.ts) are good ones to read next.
 
 ## The name
 
