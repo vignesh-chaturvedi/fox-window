@@ -45,7 +45,8 @@ export interface HandShape {
 type P3 = { x: number; y: number; z: number };
 const distance3 = (a: P3, b: P3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-const straightness = (chain: P3[]): number => {
+/** 1 for a straight finger, falling as it curls. Takes its joints from knuckle to tip. */
+export const straightness = (chain: readonly P3[]): number => {
   let along = 0;
   for (let i = 1; i < chain.length; i++) along += distance3(chain[i - 1]!, chain[i]!);
   return along > 1e-9 ? distance3(chain[0]!, chain[chain.length - 1]!) / along : 0;

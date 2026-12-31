@@ -124,6 +124,18 @@ describe('hands that go missing', () => {
     expect(view.phase).toBe('searching');
   });
 
+  it('counts two left hands that are almost in one place as one', () => {
+    const [left, right] = framing(0.6) as [Hand, Hand];
+    const twin = { ...left, points: left.points.map(({ x, y }) => ({ x: x + 0.12, y: y + 0.05 })), score: 0.5 };
+    const tracker = new FrameTracker();
+    play(tracker, [...repeat(20, () => [left, right]), ...repeat(20, (i) => framing(0.6 + i * 0.03)), ...repeat(20, stretched)]);
+    // The effect fills the picture. A twin is no second hand that meets the first one.
+    const { events, view } = play(tracker, repeat(20, () => [left, twin]), 3);
+    expect(events).toEqual([]);
+    expect(view.phase).toBe('full');
+    expect(view.hands).toHaveLength(1);
+  });
+
   it('ignores a single result that leaps across the picture', () => {
     const tracker = new FrameTracker();
     const steady = play(tracker, repeat(20, () => framing(0.5))).view.corners;
@@ -169,6 +181,19 @@ describe('taking over the picture', () => {
     const { events, view } = play(tracker, repeat(45, () => framing(0.5)), 2);
     expect(events).toEqual([]);
     expect(view.phase).toBe('open');
+  });
+});
+
+describe('without hands', () => {
+  it('fills the picture, and goes back', () => {
+    const tracker = new FrameTracker();
+    tracker.takeOver(true);
+    const { events, view } = play(tracker, repeat(20, () => []));
+    expect(events).toEqual(['takeover']);
+    expect(view).toMatchObject({ phase: 'full', fullness: 1 });
+    expect(contains(view.corners, { x: 0.01, y: 0.01 })).toBe(true);
+    tracker.takeOver(false);
+    expect(play(tracker, repeat(10, () => []), 1)).toMatchObject({ events: ['lost'], view: { phase: 'searching', openness: 0 } });
   });
 });
 

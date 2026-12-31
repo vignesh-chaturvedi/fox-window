@@ -39,8 +39,9 @@ const drawHand = (ink: Ink, at: readonly Point[], marks: Marks, open: boolean) =
     // A ring with a dot in the middle says exactly where the point is.
     ink.dot(p, holds ? 13 : 9.5, holds ? ACCENT : WHITE, holds ? 2.6 : 2, { rim: 1.4 });
     ink.dot(p, holds ? 4.2 : 3.4, WHITE, 0, { rim: 1.4 });
-    // On an open window, numbers would run into its edge.
-    if (marks === 'all' && ink.isRoomy && !(holds && open)) ink.text({ x: p.x + 19 * ink.unit, y: p.y - ink.lineHeight / 2 }, String(tip).padStart(2, '0'), SOFT);
+    // On an open window, numbers would run into its edge, and on fingertips that touch, into each other.
+    const touches = [...TIPS].some((other) => other !== tip && Math.hypot(at[other]!.x - p.x, at[other]!.y - p.y) < 30 * ink.unit);
+    if (marks === 'all' && ink.isRoomy && !touches && !(holds && open)) ink.text({ x: p.x + 19 * ink.unit, y: p.y - ink.lineHeight / 2 }, String(tip).padStart(2, '0'), SOFT);
   }
 };
 

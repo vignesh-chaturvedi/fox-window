@@ -1,0 +1,109 @@
+import { distance, mix, type Point } from '../gesture/geometry';
+import { HAND, type Hand } from '../gesture/hand';
+
+/** Distances are in palms and times in seconds. */
+export const PINCH = {
+  /** Fingertips this close are touching. */
+  close: 0.3,
+  /** They let go once they are this much further apart than they were, within limits. */
+  open: 0.3,
+  openLeast: 0.36,
+  openMost: 0.5,
+  /** From here on they are about to. */
+  opening: 0.12,
+  /** The window's pinch uses the index finger, so here it must be out of the way. */
+  away: 0.36,
+  clear: 0.1,
+  /** How long a touch must last, and how long letting go. */
+  after: 0.07,
+  letGo: 0.035,
+  /** When the index finger lets go, the others are often still close for a moment. */
+  indexRest: 0.2,
+} as const;
+
+interface Step {
+  time: number;
+  at: Point;
+  firm: boolean;
+}
+
+/** Watches one hand for a thumb that touches the middle or ring finger. */
+export class Pinch {
+  /** Which fingertips count. */
+  fingers: readonly number[] = [HAND.middleTip, HAND.ringTip];
+  private held = false;
+  /** How close they have been, and are now. */
+  private low = 1;
+  private gap = 1;
+  private since = Number.NaN;
+  private dropped = false;
+  private indexAt = Number.NEGATIVE_INFINITY;
+  private steps: Step[] = [];
+
+  /** Where the two fingers meet, or nothing if they do not. */
+  update(hand: Hand | null, palm: number, time: number): Point | null {
+    if (!hand) {
+      this.reset();
+      return null;
+    }
+    const thumb = hand.points[HAND.thumbTip]!;
+    const tip = this.fingers.map((i) => hand.points[i]!).reduce((best, p) => (distance(p, thumb) < distance(best, thumb) ? p : best));
+    const gap = distance(tip, thumb) / palm;
+    const index = this.fingers.includes(HAND.indexTip) ? Infinity : distance(hand.points[HAND.indexTip]!, thumb) / palm;
+    if (index < PINCH.close) this.indexAt = time;
+
+    if (gap > PINCH.openLeast) this.dropped = false;
+    const isNew = !this.dropped && gap < PINCH.close && index > PINCH.away && index > gap + PINCH.clear && time - this.indexAt > PINCH.indexRest;
+    this.gap = gap;
+    if (this.held) this.low = Math.min(this.low, gap);
+    const limit = Math.max(PINCH.openLeast, Math.min(PINCH.openMost, this.low + PINCH.open));
+    const touches = this.held ? gap < limit : isNew;
+    if (touches === this.held) this.since = Number.NaN;
+    else {
+      if (Number.isNaN(this.since)) this.since = time;
+      if (time - this.since >= (touches ? PINCH.after : PINCH.letGo)) {
+        this.held = touches;
+        this.since = Number.NaN;
+        if (touches) {
+          this.steps = [];
+          this.low = gap;
+        }
+      }
+    }
+    if (!this.held) return null;
+    // Fingers that are already apart no longer say where the string ends.
+    if (gap >= limit && this.steps.length) return this.steps.at(-1)!.at;
+    const at = mix(thumb, tip, 0.5);
+    this.steps.push({ time, at, firm: gap < PINCH.close });
+    if (this.steps.length > 12) this.steps.shift();
+    return at;
+  }
+
+  /** Have the fingers started to open? One hand is often a little later than the other. */
+  get isOpening() {
+    return this.held && this.gap > Math.max(0.2, this.low + PINCH.opening);
+  }
+
+  /** Forgets what it saw, for a hand that is not the same one any more. */
+  reset() {
+    this.held = this.dropped = false;
+    this.since = Number.NaN;
+  }
+
+  /** Lets go at once. The fingers have to part before they can pinch again. */
+  drop() {
+    this.held = false;
+    this.since = Number.NaN;
+    this.dropped = true;
+  }
+
+  /**
+   * Where the fingers were just before they let go. Opening them moves both, so
+   * the very last spots are not where the person wanted the string to end.
+   */
+  get last(): Point | null {
+    const firm = this.steps.findLast((step) => step.firm);
+    if (!firm) return this.steps.at(-1)?.at ?? null;
+    return (this.steps.findLast((step) => step.firm && step.time < firm.time - 0.03) ?? firm).at;
+  }
+}

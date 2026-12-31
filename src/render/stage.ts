@@ -46,6 +46,10 @@ export class Stage {
   marks: Marks = 'all';
   /** Write the effect's name on the window? */
   named = true;
+  /** Draws whatever else is in the air, on top of the picture and the window. */
+  above: ((ink: Ink, frame: EffectFrame) => void) | null = null;
+  /** How bright the camera picture is, so that what is above it can stand out. */
+  light = 1;
   private readonly made = new Map<string, Made>();
   /** Pixels across the camera picture. */
   private pictureWidth = 1920;
@@ -221,6 +225,7 @@ export class Stage {
       uOpen: view.openness,
       uFlash: this.pulse > 0.01 && !effect.ownFlash ? this.pulse : 0,
       uSharpen: 0.35,
+      uLight: this.light,
       uTexel: [this.aspect / this.pictureWidth, this.aspect / this.pictureWidth],
       ...effect.uniforms?.(frame),
     });
@@ -231,6 +236,7 @@ export class Stage {
     program.fill(this.view);
     this.ink.begin(canvas.width, canvas.height, this.view);
     if (view.openness > 0) effect.write?.(this.ink, frame);
+    this.above?.(this.ink, frame);
     const marks = effect.hasHands && view.fullness > 0.5 ? 'none' : this.marks;
     this.hud.draw(this.ink, { view, marks, label: this.named ? kind.name.toUpperCase() : '' });
   }

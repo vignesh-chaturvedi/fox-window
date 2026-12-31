@@ -4,6 +4,7 @@ uniform float uOpen;    // 0 shut, 1 open
 uniform float uFlash;   // 1 at the moment something new appears, then falls to 0
 uniform float uSharpen; // how much to crisp up the camera picture
 uniform vec2 uTexel;    // one pixel of the camera, in picture space
+uniform float uLight;   // how bright the camera picture is, 1 as it comes
 
 // Distance to the window's edge, negative inside. Works for any four corners
 // that do not cross, so a dented window is fine too.
@@ -35,7 +36,7 @@ vec3 crisp(vec2 at) {
 }
 
 void main() {
-  vec3 colour = crisp(vAt);
+  vec3 colour = crisp(vAt) * uLight;
   if (uOpen > 0.0) {
     float inside = clamp(0.5 - windowEdge(vAt) / uPixel, 0.0, 1.0);
     // The world outside steps back while the window is open.

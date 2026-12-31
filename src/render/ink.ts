@@ -12,9 +12,11 @@ const SQUARE = 2;
 const LETTER = 3;
 
 const FLOATS = 16;
-const MOST = 4600;
-/** Letters that can be written: all of ASCII, and the sign for degrees. */
-const LETTERS = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('') + '°';
+const MOST = 8000;
+/** Letters that can be written: all of ASCII, and the signs for degrees and for a sharp note. */
+const LETTERS = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('') + '°♯';
+/** Large letters are this many times the size of small ones. */
+const LARGE = 3;
 const COLUMNS = 16;
 
 const VERTEX = `#version 300 es
@@ -104,7 +106,9 @@ export class Ink {
   private readonly buffer: WebGLBuffer;
   private readonly array: WebGLVertexArrayObject;
   private readonly letters: WebGLTexture;
-  private cell = { width: 0, height: 0 };
+  /** Size of a letter, and where its sheet starts. */
+  private small = { width: 0, height: 0, top: 0 };
+  private large = { width: 0, height: 0, top: 0 };
   private drawnFor = 0;
   private count = 0;
   /** Size of the drawing, in pixels. */
@@ -166,37 +170,41 @@ export class Ink {
   }
 
   /** Writes from this spot to the right. Letters land on whole pixels. */
-  text(at: Point, words: string, colour: Colour, side: Side = 'anywhere') {
-    const { width, height } = this.cell;
+  text(at: Point, words: string, colour: Colour, side: Side = 'anywhere', isLarge = false) {
+    const { width, height, top } = isLarge ? this.large : this.small;
     let x = Math.round(at.x);
     const y = Math.round(at.y);
     for (const letter of words) {
       const which = LETTERS.indexOf(letter);
       if (which > 0) {
-        this.put(x, y, width, height, LETTER, 0, 0, SIDES[side], colour, (which % COLUMNS) * width, Math.floor(which / COLUMNS) * height);
+        this.put(x, y, width, height, LETTER, 0, 0, SIDES[side], colour, (which % COLUMNS) * width, top + Math.floor(which / COLUMNS) * height);
       }
       x += width;
     }
   }
 
-  /** The same on a dark label with round ends. The spot is its upper left corner. */
-  tag(at: Point, words: string, colour: Colour, side: Side = 'anywhere') {
-    const { width, height } = this.tagSize(words);
+  /** The same on a label with round ends, dark unless it says otherwise. The spot is its upper left corner. */
+  tag(at: Point, words: string, colour: Colour, side: Side = 'anywhere', { back = NIGHT, isLarge = false }: { back?: Colour; isLarge?: boolean } = {}) {
+    const { width, height, edge } = this.tagSize(words, isLarge);
     const y = at.y + height / 2;
-    this.line({ x: at.x + height / 2, y }, { x: at.x + width - height / 2, y }, height / this.unit, NIGHT, { side });
-    this.text({ x: at.x + 8 * this.unit, y: at.y + 3 * this.unit }, words, colour, side);
+    this.line({ x: at.x + height / 2, y }, { x: at.x + width - height / 2, y }, height / this.unit, back, { side });
+    this.text({ x: at.x + edge, y: at.y + 3 * this.unit }, words, colour, side, isLarge);
   }
 
-  tagSize(words: string) {
-    return { width: this.measure(words) + 16 * this.unit, height: this.lineHeight + 6 * this.unit };
+  tagSize(words: string, isLarge = false) {
+    const edge = (isLarge ? 22 : 8) * this.unit;
+    return { width: this.measure(words, isLarge) + 2 * edge, height: (isLarge ? this.largeHeight : this.lineHeight) + 6 * this.unit, edge };
   }
 
   /** How wide these words are, in pixels. */
-  measure(words: string) {
-    return words.length * this.cell.width;
+  measure(words: string, isLarge = false) {
+    return words.length * (isLarge ? this.large : this.small).width;
   }
   get lineHeight() {
-    return this.cell.height;
+    return this.small.height;
+  }
+  get largeHeight() {
+    return this.large.height;
   }
 
   /** Draws everything on top of what is there. The window's corners are in pixels. */
@@ -242,18 +250,25 @@ export class Ink {
     this.drawnFor = size;
     const sheet = document.createElement('canvas');
     const ctx = sheet.getContext('2d')!;
-    const font = `600 ${size}px ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace`;
-    ctx.font = font;
-    this.cell = { width: Math.ceil(ctx.measureText('0').width), height: Math.ceil(size * 1.35) };
-    sheet.width = this.cell.width * COLUMNS;
-    sheet.height = this.cell.height * Math.ceil(LETTERS.length / COLUMNS);
+    const font = (scale: number) => `600 ${size * scale}px ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace`;
+    const rows = Math.ceil(LETTERS.length / COLUMNS);
+    const cell = (scale: number, top: number) => {
+      ctx.font = font(scale);
+      return { width: Math.ceil(ctx.measureText('0').width), height: Math.ceil(size * scale * 1.35), top };
+    };
+    this.small = cell(1, 0);
+    this.large = cell(LARGE, this.small.height * rows);
+    sheet.width = this.large.width * COLUMNS;
+    sheet.height = this.large.top + this.large.height * rows;
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, sheet.width, sheet.height);
     ctx.fillStyle = '#fff';
-    ctx.font = font;
     ctx.textBaseline = 'alphabetic';
-    for (const [which, letter] of [...LETTERS].entries()) {
-      ctx.fillText(letter, (which % COLUMNS) * this.cell.width, Math.floor(which / COLUMNS) * this.cell.height + Math.round(size * 1.02));
+    for (const [scale, { width, height, top }] of [[1, this.small], [LARGE, this.large]] as const) {
+      ctx.font = font(scale);
+      for (const [which, letter] of [...LETTERS].entries()) {
+        ctx.fillText(letter, (which % COLUMNS) * width, top + Math.floor(which / COLUMNS) * height + Math.round(size * scale * 1.02));
+      }
     }
     gl.bindTexture(gl.TEXTURE_2D, this.letters);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, sheet);

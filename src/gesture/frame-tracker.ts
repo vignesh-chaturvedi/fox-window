@@ -15,10 +15,16 @@ export const TUNING = {
   /** How long a pose must hold before it counts. */
   openAfter: 0.09,
   closeAfter: 0.07,
+  /** After hands met, a window can open for this long even when care is needed. */
+  meeting: 1.5,
+  /** How long hands must be together to close a window when care is needed. */
+  closeWithCare: 0.25,
   /** A hand that vanishes this briefly is treated as still there. */
   grace: 0.35,
-  /** Two results closer than this are one hand seen twice. */
+  /** Two results closer than this are one hand seen twice, */
   duplicate: 0.45,
+  /** and so are two left hands, or two right ones, that are this close. */
+  sameSide: 1.5,
   /** A hand that jumps further than this in one frame is probably a mistake. */
   leap: 1.6,
   /** How long the window takes to snap open, shut, and over the whole picture. */
@@ -62,6 +68,8 @@ export interface FrameView {
   /** Every hand in view, steadied. */
   hands: Hand[];
   grip: Grip;
+  /** Hands hold a window that may not open, because they did not meet first. */
+  isRefused: boolean;
   /** What changed since the last look, if anything did. */
   event: FrameEvent | null;
 }
@@ -123,6 +131,15 @@ const away = (slot: Slot | null, next: Slot) =>
 export class FrameTracker {
   /** The whole picture, as far as the camera sees. */
   bounds: Bounds = [0, 0, 16 / 9, 1];
+  /** What else the hands are doing: nothing, or making something with one hand or both. */
+  busy: 'none' | 'one' | 'both' = 'none';
+  /**
+   * There are other things in the air to touch. A window then only opens between
+   * hands that met first, so that playing never opens one by accident.
+   */
+  careful = false;
+  private met = Number.NEGATIVE_INFINITY;
+  private refused = false;
 
   private slots: Slots = [null, null];
   /** Time of the last tracking result. */
@@ -146,6 +163,9 @@ export class FrameTracker {
     this.assign(hands, time);
     const [a, b] = this.slots;
     const outline = a && b ? outlineOf(a.hand, b.hand, a.shape, b.shape, this.outline?.grip ?? null) : null;
+    if (outline && outline.size < TUNING.closeSize && this.busy === 'none') this.met = time;
+    // Both hands have started on something else, so the window makes way.
+    if (this.busy === 'both' && this.open && !this.full) this.shut('lost');
 
     if (!outline) {
       if (this.open && !this.full) {
@@ -156,7 +176,7 @@ export class FrameTracker {
       this.since = Number.NaN;
     } else {
       this.corners = outline.corners;
-      if (this.held(this.open ? outline.size < TUNING.closeSize : this.framing(outline), time)) {
+      if (this.held(this.open ? outline.size < TUNING.closeSize : this.framing(outline) && this.isAsked(time), time)) {
         if (this.open) this.shut('closed');
         else {
           this.open = true;
@@ -169,6 +189,7 @@ export class FrameTracker {
         this.comeBack(outline, time);
       }
     }
+    this.refused = this.careful && !this.open && outline !== null && this.framing(outline) && !this.isAsked(time);
     this.outline = outline;
   }
 
@@ -207,8 +228,15 @@ export class FrameTracker {
       thread: { from, to, strength: this.thread },
       hands: this.slots.flatMap((slot) => (slot && this.now - slot.seenAt < TUNING.stale ? [slot.hand] : [])),
       grip: this.outline?.grip ?? 'stretch',
+      isRefused: this.refused,
       event,
     };
+  }
+
+  /** Both hands as they are now, each always in the same place, or nothing where one is missing. */
+  get pair(): readonly [Hand | null, Hand | null] {
+    const [a, b] = this.slots.map((slot) => (slot && this.now - slot.seenAt < TUNING.stale ? slot.hand : null));
+    return [a ?? null, b ?? null];
   }
 
   /** Forgets everything, because the next picture has nothing to do with the last. */
@@ -219,6 +247,22 @@ export class FrameTracker {
     this.since = this.outside = Number.NaN;
     this.progress = this.takeover = this.thread = 0;
     this.event = null;
+  }
+
+  /** Fills the picture without hands, or goes back to it. */
+  takeOver(on: boolean) {
+    if (on === this.full) return;
+    if (!on) return this.shut('lost');
+    const [x, y, w, h] = this.bounds;
+    // Without a window to start from, it grows out of the middle.
+    if (!this.open) this.corners = [[0.4, 0.4], [0.6, 0.4], [0.6, 0.6], [0.4, 0.6]].map(([u, v]) => ({ x: x + w * u!, y: y + h * v! })) as Quad;
+    this.open = true;
+    this.fill();
+  }
+
+  /** Lets go of a window between hands, but not of one that fills the picture. */
+  dismiss() {
+    if (this.open && !this.full) this.shut('lost');
   }
 
   private shut(event: FrameEvent) {
@@ -240,8 +284,14 @@ export class FrameTracker {
     return Math.min(...xs) < margin && Math.max(...xs) > 1 - margin;
   }
 
+  /** Is this pose meant to open a window? */
+  private isAsked(time: number) {
+    return this.busy === 'none' && (!this.careful || time - this.met < TUNING.meeting);
+  }
+
   /** From the whole picture back to the hands, once they frame something again. */
   private comeBack(outline: Outline, time: number) {
+    if (this.careful) return;
     if (!this.framing(outline) || this.reaches(TUNING.edgeWhenLost + 0.04)) {
       this.outside = Number.NaN;
       return;
@@ -266,7 +316,7 @@ export class FrameTracker {
       return false;
     }
     if (Number.isNaN(this.since)) this.since = time;
-    return time - this.since >= (this.open ? TUNING.closeAfter : TUNING.openAfter);
+    return time - this.since >= (this.open ? (this.careful ? TUNING.closeWithCare : TUNING.closeAfter) : TUNING.openAfter);
   }
 
   /** Keeps each hand in its own slot, so corners never trade places. */
@@ -275,7 +325,8 @@ export class FrameTracker {
     if (found.length > 1) {
       const [p, q] = found as [Slot, Slot];
       const apart = distance(p.shape.palmCentre, q.shape.palmCentre);
-      if (apart < TUNING.duplicate * Math.min(p.shape.palm, q.shape.palm)) {
+      const least = p.hand.side === q.hand.side ? TUNING.sameSide : TUNING.duplicate;
+      if (apart < least * Math.min(p.shape.palm, q.shape.palm)) {
         found.sort((s, t) => t.hand.score - s.hand.score);
         found.length = 1;
       }

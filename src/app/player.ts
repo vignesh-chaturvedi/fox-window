@@ -2,6 +2,9 @@ import type { EffectKind } from '../effects/effect';
 import { FrameTracker, type FrameView } from '../gesture/frame-tracker';
 import { centre } from '../gesture/geometry';
 import { Stage } from '../render/stage';
+import { share } from '../strings/share';
+import { Strings } from '../strings/strings';
+import { StringsView } from '../strings/view';
 import type { Moment, Source } from './source';
 
 const NOTHING: Moment = { time: 0, hands: [], face: null, body: null };
@@ -16,6 +19,8 @@ const DETAIL = [1, 0.75, 0.56, 0.42] as const;
 const SLOW = 1 / 45;
 /** Seconds the picture takes to follow the person when its sides are cut off. */
 const FOLLOW = 0.55;
+/** Strings stand out better when the room behind them is a little darker. */
+const DIM = 0.7;
 
 /** Width over height of each format. `full` is everything the camera sees. */
 const SHAPES = { full: Number.POSITIVE_INFINITY, post: 4 / 5, tall: 9 / 16 } as const;
@@ -25,9 +30,13 @@ export type Format = keyof typeof SHAPES;
 export class Player {
   readonly stage: Stage;
   readonly gesture = new FrameTracker();
+  readonly strings = new Strings();
+  readonly stringsView: StringsView;
   /** Called after each drawn frame. */
   onFrame: (view: FrameView, time: number) => void = () => {};
   private recording = false;
+  /** Hands that hold a window have no finger free to play with. */
+  private holdsWindow = false;
   /** Set to stop all movement. The last picture stays. */
   paused = false;
 
@@ -57,6 +66,8 @@ export class Player {
   ) {
     this.wanted = shown;
     this.stage = new Stage(canvas);
+    this.stringsView = new StringsView(this.stage.gl);
+    this.stage.above = (ink, frame) => this.stringsView.draw(ink, this.strings, frame);
     const next = (now: number) => {
       // While paused, only a newly picked effect is worth drawing.
       if (!this.paused) this.draw(now / 1000);
@@ -109,6 +120,20 @@ export class Player {
     this.fit();
   }
 
+  /** Does an effect fill the whole picture? */
+  isFull = false;
+
+  /** Fills it, or shows the camera again. */
+  fill(on: boolean) {
+    this.gesture.takeOver(on);
+  }
+
+  /** The middle of the face, if there is one. */
+  get face() {
+    const points = this.moment.face?.points;
+    return points ? { x: points[168 * 3]!, y: points[168 * 3 + 1]! } : null;
+  }
+
   /** How many hands are in the picture. */
   get hands() {
     return this.moment.hands.length;
@@ -118,12 +143,13 @@ export class Player {
   use(make: (stage: Stage, give: (moment: Moment) => void) => Source) {
     this.source?.stop();
     this.gesture.reset();
+    this.strings.reset();
     this.moment = NOTHING;
     this.stage.setPerson(null);
     this.stage.scene++;
     this.source = make(this.stage, (moment) => {
       this.moment = moment;
-      this.gesture.update(moment.hands, moment.time);
+      share(this.gesture, this.strings, moment.hands, moment.time, this.holdsWindow);
     });
     this.serve();
     this.settled = false;
@@ -171,6 +197,8 @@ export class Player {
   /** Keeps the person in the middle when the format cuts off the sides. */
   private follow(dt: number) {
     const { stage, moment } = this;
+    // Strings hang still, so the picture around them must not move either.
+    if (this.strings.lines.length && dt) return;
     const { hands, face } = moment;
     const at = hands.length === 2 ? centre(hands.map(({ points }) => points[9]!)).x : (face?.points[3] ?? stage.aspect / 2);
     this.middle += (at - this.middle) * (1 - Math.exp(-dt / FOLLOW));
@@ -186,6 +214,9 @@ export class Player {
     source.tick?.(time);
     this.follow(Math.min(dt, 0.1));
     const view = gesture.tick(time);
+    this.holdsWindow = view.phase === 'open';
+    this.isFull = view.phase === 'full';
+    stage.light += ((this.strings.lines.length ? DIM : 1) - stage.light) * (1 - Math.exp(-Math.min(dt, 0.1) / 0.12));
     source.watch(view.phase !== 'searching');
     const frame = { view, tracking: this.moment, time };
     if (this.soon && this.soon !== this.shown && view.openness > 0) stage.warm(this.soon, frame);
