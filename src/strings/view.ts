@@ -88,9 +88,9 @@ export class StringsView {
     this.ribbon.add(points, (this.next === line ? 3.6 : 2.7) * unit, { colour, core: 1 });
     for (const [i, end] of [a, b].entries()) {
       // An end that a hand could take now opens up, so one can see where to pinch.
-      const isAimedAt = strings.isAimedAt(line.ends[i]!);
-      ink.dot(end, isAimedAt ? 17 : 7, isAimedAt ? WHITE : [colour[0], colour[1], colour[2], back], 2.4, { rim: 1.2 });
-      ink.dot(end, isAimedAt ? 4.4 : 2.8, [1, 1, 1, isAimedAt ? 1 : back], 0);
+      const aim = strings.aimAt(line.ends[i]!);
+      ink.dot(end, 7 + 10 * aim, aim > 0.6 ? WHITE : [colour[0], colour[1], colour[2], Math.max(back, aim)], 2.4, { rim: 1.2 });
+      ink.dot(end, 2.8 + 1.6 * aim, [1, 1, 1, Math.max(back, aim)], 0);
     }
     if (held) this.drawRuler(ink, strings, line, a, b, going);
     else {

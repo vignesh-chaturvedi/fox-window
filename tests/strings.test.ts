@@ -302,9 +302,13 @@ describe('a string that is up', () => {
   it('can be taken from half a palm away, and shows that it can', () => {
     const { room, line } = up();
     const near = { x: 0.98, y: 0.45 };
-    room.play(0.2, () => pinching(AWAY, near, 0.5).slice(1));
-    expect(room.strings.isAimedAt(line.ends[1])).toBe(true);
-    expect(room.strings.isAimedAt(line.ends[0])).toBe(false);
+    const aim = (open: number) => {
+      room.play(0.2, () => pinching(AWAY, near, open).slice(1));
+      return room.strings.aimAt(line.ends[1]);
+    };
+    expect(aim(1)).toBe(0);
+    expect(aim(0.3)).toBeGreaterThan(0.1);
+    expect(room.strings.aimAt(line.ends[0])).toBe(0);
     move(room, near, { x: 1.15, y: 0.42 });
     expect(room.strings.lines).toHaveLength(1);
     expect(lengthOf(line)).toBeCloseTo(0.65, 1);

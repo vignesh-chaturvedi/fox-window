@@ -130,8 +130,8 @@ export class Strings {
   private readonly at: [Point | null, Point | null, Point | null] = [null, null, null];
   /** Hands that pinch in the open. */
   private readonly free: (Start | null)[] = [null, null, null];
-  /** The end that each hand would take if it pinched now. */
-  private readonly aims: (End | null)[] = [null, null, null];
+  /** The end that each hand would take if it pinched now, and how close it is to that. */
+  private readonly aims: ({ end: End; readiness: number } | null)[] = [null, null, null];
   private readonly letGo = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
   private tips: ({ time: number; points: Point[] } | null)[] = [null, null];
   private readonly strokes = new Map<string, Stroke>();
@@ -154,9 +154,9 @@ export class Strings {
     return Boolean(this.at[0] && this.at[1]);
   }
 
-  /** Is a hand about to take this end? */
-  isAimedAt(end: End) {
-    return this.aims.includes(end);
+  /** Is a hand about to take this end? From 0, no, to 1. */
+  aimAt(end: End) {
+    return Math.max(0, ...this.aims.map((aim) => (aim?.end === end ? aim.readiness : 0)));
   }
 
   /** Are both hands about to pull a string out? */
@@ -192,7 +192,8 @@ export class Strings {
       this.draw(MOUSE, time);
       this.pull();
     } else {
-      this.aims[MOUSE] = this.endNear(to, PLAY.reachLeast);
+      const end = this.endNear(to, PLAY.reachLeast);
+      this.aims[MOUSE] = end && { end, readiness: 1 };
       if (dt > 0 && dt < 0.2 && !this.isMuted) this.sound(this.brush('drag', from, to, time - dt, dt, 0.2, 0.6));
     }
   }
@@ -286,9 +287,11 @@ export class Strings {
     this.at[i] = at;
     // Large hands are close to the camera, and need more room.
     const reach = Math.max(PLAY.reachLeast, Math.min(PLAY.reachMost, PLAY.reach * palm));
-    const spot = at ?? (hand && isEasy && pinch.isNear ? mix(hand.points[HAND.thumbTip]!, hand.points[HAND.indexTip]!, 0.3) : null);
-    this.aims[i] = spot && !had ? this.endNear(spot, reach) : null;
-    if (at && !had) this.take(i, at, this.aims[i]!);
+    // Hands at play come close to many ends. One that wants to take hold of one is slow, and its fingers are closing.
+    const isReady = hand && isEasy && !this.isMuted && speed < PINCH.fast && pinch.readiness > 0;
+    const aimed = !at && !had && isReady ? this.endNear(mix(hand.points[HAND.thumbTip]!, hand.points[HAND.indexTip]!, 0.3), reach) : null;
+    this.aims[i] = aimed && { end: aimed, readiness: pinch.readiness };
+    if (at && !had) this.take(i, at, this.endNear(at, reach));
     else if (!at && had) this.release(i, (!isAnother && pinch.last) || had, time);
   }
 

@@ -28,7 +28,7 @@ export const PINCH = {
   opening: 0.12,
   /** Fingers this close will touch in a moment. */
   soon: 0.6,
-  soonIndex: 0.45,
+  soonIndex: 0.5,
   /** The window's pinch uses the index finger, so next to a window it must be out of the way. Below 0.3, one gets mistaken for the other. */
   away: 0.33,
   clear: 0.08,
@@ -143,6 +143,11 @@ export class Pinch {
   /** Where they touch now, sure or not. */
   get at(): Point | null {
     return this.held ? (this.steps.at(-1)?.at ?? null) : null;
+  }
+
+  /** How close the index finger is to touching the thumb, from 0, not at all, to 1. */
+  get readiness() {
+    return Math.max(0, Math.min(1, (PINCH.soonIndex - this.index) / (PINCH.soonIndex - PINCH.firm)));
   }
 
   /** Are the fingers about to touch, or touching already? */
