@@ -1,4 +1,4 @@
-import { Helper } from './helper';
+import { Helper, MEMORY } from './helper';
 import type { Answers, Picture, TrackerKind } from './messages';
 
 /** Makes as many copies of the current camera picture as there are trackers. */
@@ -24,9 +24,12 @@ interface Look {
 
 type Extra = Exclude<TrackerKind, 'hands'>;
 
-/** Looks from the graphics chip must beat the processor by this much to win. */
+/** To take over, the graphics chip must need less than this share of the processor's time. */
 const CLEARLY_FASTER = 0.92;
-const TRIALS = 6;
+/** To keep its place it must stay below this share. */
+const CLEARLY_SLOWER = 1.25;
+/** Looks at hands after which a trial that nobody won is over. */
+const PATIENCE = 60;
 /** Seconds without an answer after which a tracker counts as broken. */
 const STUCK = 8;
 
@@ -44,8 +47,6 @@ export class Trackers {
   onChange: () => void = () => {};
   /** With no hands up there is no window, so the other trackers can rest. */
   handsOnly = true;
-  /** Leaves the graphics chip to an effect that needs all of it. Set before `want`. */
-  spareGraphics = false;
 
   /**
    * Hands are tracked twice at first. The processor answers within half a
@@ -56,6 +57,7 @@ export class Trackers {
   private rival: Helper | null = null;
   private rivalCame = false;
   private rivalWon = false;
+  private tries = 0;
 
   private readonly extras = new Map<Extra, Helper>();
   private readonly wanted = new Set<Extra>();
@@ -80,7 +82,7 @@ export class Trackers {
     const alone = this.steady.state === 'failed';
     const next = [...this.wanted].find((kind) => !this.extras.has(kind));
     if (next && !(alone && !this.rivalCame)) this.extras.set(next, this.start(next, 'CPU'));
-    else if (!this.rivalCame && (alone || !this.spareGraphics)) {
+    else if (!this.rivalCame) {
       this.rivalCame = true;
       this.rival = this.start('hands', 'GPU');
     }
@@ -89,8 +91,7 @@ export class Trackers {
   /** The hand tracker in charge. */
   private get hands(): Helper {
     const { steady, rival } = this;
-    if (rival && (steady.state === 'failed' || (this.rivalWon && !this.spareGraphics))) return rival;
-    return steady;
+    return rival && (steady.state === 'failed' || this.rivalWon) ? rival : steady;
   }
 
   get handsReady() {
@@ -136,8 +137,7 @@ export class Trackers {
       this.lastBody = time;
       team.push(body);
     }
-    const trying = rival !== null && rival !== hands && !this.rivalWon && !this.spareGraphics;
-    if (trying && rival.state === 'idle') team.push(rival);
+    if (rival && rival !== hands && rival.state === 'idle') team.push(rival);
     for (const helper of team) helper.state = 'busy';
     await Promise.all(
       team.map(async (helper) => {
@@ -183,7 +183,7 @@ export class Trackers {
         Object.assign(look.seen, { [kind]: answer });
         this.settle(kind);
       } else if (kind !== 'hands') this.onLate({ [kind]: answer });
-      if (helper === this.rival && !this.rivalWon) this.judge(answer as Answers['hands']);
+      if (helper === this.rival) this.judge(answer as Answers['hands']);
     };
     return helper;
   }
@@ -195,14 +195,24 @@ export class Trackers {
     this.onSeen(look.seen);
   }
 
-  /** Only looks that found a hand count, because empty pictures are cheap. */
+  /**
+   * Compares the last looks of both. The first ones of the graphics chip say
+   * little, since shaders are still being built, so it gets time to speed up.
+   */
   private judge({ count }: Answers['hands']) {
-    const { rival } = this;
-    if (!rival) return;
+    const { rival, steady } = this;
+    if (!rival || steady.state === 'failed') return;
+    if (this.rivalWon) {
+      // An effect that keeps the graphics chip busy can turn the tables.
+      if (rival.pace < steady.pace * CLEARLY_SLOWER) return;
+      this.rivalWon = false;
+      this.tries = 0;
+    }
+    // Pictures without hands are cheap for both, so they do not count.
     if (!count) rival.times.length = 0;
-    if (rival.times.length < TRIALS) return;
-    this.rivalWon = rival.pace < this.steady.pace * CLEARLY_FASTER;
-    if (this.rivalWon) return;
+    if (rival.times.length < MEMORY) return;
+    this.rivalWon = rival.pace < steady.pace * CLEARLY_FASTER;
+    if (this.rivalWon || ++this.tries < PATIENCE - MEMORY) return;
     rival.end();
     this.rival = null;
   }

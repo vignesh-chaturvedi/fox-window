@@ -19,7 +19,7 @@ export interface Source {
   /** Called once per drawn frame, just before drawing. */
   tick?(time: number): void;
   /** Tells the source what the effects in use need, so it can look for that. */
-  serve(effects: Pick<EffectKind, 'needs' | 'heavy'>): void;
+  serve(needs: EffectKind['needs']): void;
   /** Are two hands up, or is a window open? If not, only hands matter. */
   watch(active: boolean): void;
   stop(): void;

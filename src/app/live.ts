@@ -45,8 +45,7 @@ export class LiveSource implements Source {
     this.unhook = eachPicture(video, () => void this.look());
   }
 
-  serve({ needs, heavy = false }: Pick<EffectKind, 'needs' | 'heavy'>) {
-    this.trackers.spareGraphics = heavy;
+  serve(needs: EffectKind['needs']) {
     this.trackers.want(needs);
     if (!needs.includes('face')) this.face = null;
     if (!needs.includes('body')) this.body = null;

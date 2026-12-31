@@ -7,6 +7,9 @@ const MODELS: Record<TrackerKind, string> = {
   person: 'models/selfie_segmenter.tflite',
 };
 
+/** How many of the last looks count when a tracker's speed is judged. */
+export const MEMORY = 15;
+
 /** One worker with one tracker in it. It looks at one picture at a time. */
 export class Helper {
   state: 'loading' | 'idle' | 'busy' | 'failed' = 'loading';
@@ -29,7 +32,7 @@ export class Helper {
       if (data.type === 'ready') return this.onChange();
       if (this.warm) this.times.push(data.ms);
       this.warm = true;
-      if (this.times.length > 24) this.times.shift();
+      if (this.times.length > MEMORY) this.times.shift();
       this.onAnswer(data.id, data.answer, data.ms);
     };
     this.worker.onerror = (event) => this.giveUp(event.message);

@@ -21,9 +21,13 @@ const flatten = (lists: (NormalizedLandmark | Landmark)[][]) => {
   return flat;
 };
 
-const MASK_WIDTH = 320;
+/**
+ * Pixels across the picture that each tracker gets. Their networks only see a
+ * crop of about 224 pixels, so a full camera picture would add nothing but time.
+ */
+const WIDTH: Record<TrackerKind, number> = { hands: 960, face: 960, body: 480, person: 320 };
 
-type Look = (picture: Picture | OffscreenCanvas, time: number) => Answers[TrackerKind];
+type Look = (picture: OffscreenCanvas, time: number) => Answers[TrackerKind];
 
 const start: Record<TrackerKind, (options: ReturnType<typeof common>) => Promise<Look>> = {
   async hands(options) {
@@ -68,17 +72,9 @@ const start: Record<TrackerKind, (options: ReturnType<typeof common>) => Promise
   },
   async person(options) {
     const task = await ImageSegmenter.createFromOptions(files, { ...options, outputConfidenceMasks: true, outputCategoryMask: false });
-    // The mask comes back as large as the picture, but the network only sees
-    // 256 by 256 pixels. A small picture saves a lot of copying.
-    const small = new OffscreenCanvas(MASK_WIDTH, MASK_WIDTH);
-    const ctx = small.getContext('2d', { alpha: false })!;
     return (picture, time) => {
-      const [w, h] = 'displayWidth' in picture ? [picture.displayWidth, picture.displayHeight] : [picture.width, picture.height];
-      const height = Math.round((MASK_WIDTH * h) / w);
-      if (small.height !== height) small.height = height;
-      ctx.drawImage(picture, 0, 0, MASK_WIDTH, height);
       let answer: Answers['person'] = null;
-      task.segmentForVideo(small, time, ({ confidenceMasks }) => {
+      task.segmentForVideo(picture, time, ({ confidenceMasks }) => {
         // The mask is only valid inside this callback, so copy it.
         const mask = confidenceMasks?.at(-1);
         if (!mask) return;
@@ -99,18 +95,31 @@ const common = (model: string, delegate: Processor) => ({
 
 const post = (message: FromWorker, transfer: Transferable[] = []) => self.postMessage(message, { transfer });
 
+const small = new OffscreenCanvas(320, 180);
+const ctx = small.getContext('2d', { alpha: false })!;
+
+/** Copies the picture to `small`, in the size that this tracker needs. */
+const shrink = (picture: Picture, most: number) => {
+  const [w, h] = 'displayWidth' in picture ? [picture.displayWidth, picture.displayHeight] : [picture.width, picture.height];
+  const width = Math.min(most, w), height = Math.round((width * h) / w);
+  if (small.width !== width) small.width = width;
+  if (small.height !== height) small.height = height;
+  ctx.drawImage(picture, 0, 0, width, height);
+  return small;
+};
+
 let look: Look | null = null;
+let width = 0;
 let clock = 0;
 
 self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   try {
     if (data.type === 'start') {
       look = await start[data.kind](common(data.model, data.processor));
+      width = WIDTH[data.kind];
       // The first look also builds whatever is left to build, which can take a
       // quarter of a second. Better now, on an empty picture, than in the show.
-      const nothing = new OffscreenCanvas(320, 180);
-      nothing.getContext('2d');
-      look(nothing, clock);
+      look(small, clock);
       post({ type: 'ready' });
       return;
     }
@@ -119,7 +128,7 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
     clock = Math.max(clock + 1, Math.round(data.time * 1000));
     let answer: Answers[TrackerKind];
     try {
-      answer = look!(data.picture, clock);
+      answer = look!(shrink(data.picture, width), clock);
     } finally {
       data.picture.close();
     }

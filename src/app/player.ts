@@ -142,10 +142,7 @@ export class Player {
   private serve() {
     const kinds = [this.wanted, ...this.ready, ...(this.soon ? [this.soon] : [])];
     for (const kind of kinds) this.stage.effect(kind);
-    this.source?.serve({
-      needs: [...new Set(kinds.flatMap(({ needs }) => needs))],
-      heavy: kinds.some(({ heavy }) => heavy),
-    });
+    this.source?.serve([...new Set(kinds.flatMap(({ needs }) => needs))]);
   }
 
   /** Shapes the drawing like the source or a phone, with an even number of pixels. */

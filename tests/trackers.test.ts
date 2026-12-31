@@ -64,20 +64,8 @@ describe('loading', () => {
     expect(names()).toEqual(['hands CPU', 'face CPU', 'body CPU', 'hands GPU']);
   });
 
-  it('leaves the graphics chip alone while an effect needs it', () => {
-    const trackers = new Trackers();
-    trackers.spareGraphics = true;
-    trackers.want([]);
-    worker('hands CPU').ready();
-    expect(names()).toEqual(['hands CPU']);
-    trackers.spareGraphics = false;
-    trackers.want([]);
-    expect(names()).toEqual(['hands CPU', 'hands GPU']);
-  });
-
   it('falls back on the graphics chip, and only then gives up', () => {
     const trackers = new Trackers();
-    trackers.spareGraphics = true;
     trackers.want(['face']);
     worker('hands CPU').onerror({ message: 'broken' });
     expect(names()).toEqual(['hands CPU', 'hands GPU']);
@@ -162,33 +150,40 @@ describe('looking', () => {
   });
 });
 
-/** Shows both the same pictures and answers at the given speeds. */
-const trial = async (cpu: number, gpu: number, found = 2) => {
+/** Shows both the same pictures. Speeds are in milliseconds and can depend on the picture. */
+const trial = async (looks: number, cpu: number, gpu: (look: number) => number, found = 2) => {
   const { trackers } = loaded();
-  for (let i = 1; i <= 12; i++) {
+  const [steady, rival] = [worker('hands CPU'), worker('hands GPU')];
+  for (let i = 1; i <= looks; i++) {
     await trackers.offer(i, i / 30, copy);
-    worker('hands CPU').answer(hands(found), cpu);
-    if (!worker('hands GPU').ended && worker('hands GPU').asked === i) worker('hands GPU').answer(hands(found), gpu);
+    if (steady.asked === i) steady.answer(hands(found), cpu);
+    if (rival.asked === i && !rival.ended) rival.answer(hands(found), gpu(i));
   }
   return trackers;
 };
+const inCharge = (trackers: Trackers) => trackers.paces[0]!.processor;
 
 describe('the trial on the graphics chip', () => {
   it('is won by being clearly faster', async () => {
-    const trackers = await trial(36, 23);
-    expect(trackers.paces[0]).toMatchObject({ processor: 'GPU' });
-    trackers.spareGraphics = true;
-    expect(trackers.paces[0]).toMatchObject({ processor: 'CPU' });
+    expect(inCharge(await trial(20, 36, () => 23))).toBe('GPU');
   });
 
   it('is lost by being about as fast', async () => {
-    const trackers = await trial(24, 23);
-    expect(trackers.paces[0]).toMatchObject({ processor: 'CPU' });
+    expect(inCharge(await trial(70, 24, () => 23))).toBe('CPU');
     expect(worker('hands GPU').ended).toBe(true);
   });
 
+  it('allows for a slow start', async () => {
+    expect(inCharge(await trial(50, 36, (look) => (look < 25 ? 70 : 23)))).toBe('GPU');
+  });
+
   it('does not count pictures without hands', async () => {
-    await trial(36, 5, 0);
+    expect(inCharge(await trial(70, 36, () => 5, 0))).toBe('CPU');
+    expect(worker('hands GPU').ended).toBe(false);
+  });
+
+  it('starts again when the winner becomes slow', async () => {
+    expect(inCharge(await trial(45, 36, (look) => (look < 30 ? 23 : 80)))).toBe('CPU');
     expect(worker('hands GPU').ended).toBe(false);
   });
 });
