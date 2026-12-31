@@ -279,6 +279,12 @@ describe('a string that is up', () => {
     expect(room.events).toEqual(['opened']);
   });
 
+  it('is not joined by the line between two hands that hold a window shut', () => {
+    const { room } = up();
+    room.play(1, () => framing(0.6, 0.04));
+    expect(room.gesture.tick(room.time).thread.strength).toBe(0);
+  });
+
   it('leaves the effect alone that fills the picture, until the hands meet', () => {
     const { room } = up();
     room.gesture.takeOver(true);

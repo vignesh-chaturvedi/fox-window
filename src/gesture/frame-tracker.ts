@@ -203,7 +203,8 @@ export class FrameTracker {
     this.progress = approach(this.progress, this.open ? 1 : 0, dt / (this.open ? TUNING.openTime : TUNING.closeTime));
     this.takeover = approach(this.takeover, this.full ? 1 : 0, dt / TUNING.takeoverTime);
     const [a, b] = this.slots;
-    const pinched = !this.open && this.outline !== null && Math.max(a!.shape.spread, b!.shape.spread) < 0.62;
+    // Next to strings, one more line would look like another one.
+    const pinched = !this.open && !this.careful && this.busy === 'none' && this.outline !== null && Math.max(a!.shape.spread, b!.shape.spread) < 0.62;
     this.thread = approach(this.thread, pinched ? 1 : 0, dt / 0.12);
 
     // A window opens from the seam between the hands, like an eye.

@@ -118,6 +118,16 @@ A clear glass version of you was also built. It needs to know the room behind yo
 - The [One Euro filter](https://gery.casiez.net/1euro/) steadies still hands and barely delays fast ones.
 - Joining the fingertips in a fixed order crosses itself about half of the time. The outline is checked and re-joined.
 
+## Strings
+
+- **Length to note.** Every note gets the same share of the length. Real strings halve their length for each octave, but hands cannot aim at the few centimetres that would leave for high notes.
+- **Which fingers.** On recorded window poses, thumb and middle finger never came closer than 0.79 palms. A pinch counts from 0.38. The index finger has to be 0.33 away, because one that pinches takes the middle finger along: below 0.3, the two got mixed up.
+- **Pointing is not pinching.** A finger that pinches stays about 0.8 as long as when it is straight. One in a fist, where the thumb may rest on it, measures about 0.35.
+- **A pluck** is a fingertip that has crossed a string between two pictures, faster than three palms a second. On its way back it is slower, and stays silent. Guessing plucks ahead of time was tried, and played wrong notes.
+- **The sound of a pluck** is a wave that runs around a loop as long as one swing, losing its highs on the way ([Karplus and Strong, extended by Jaffe and Smith](https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html)). Most recipes start it with noise. Then every note gets overtones of its own, and some sound an octave too high. It now starts with the shape that a finger leaves.
+- **The piano** is a sum of tones. Its overtones were measured on a recording of a grand piano, including how far stiff wires push them up.
+- **Worlds** change at most three times a second, however fast the song is. Faster [flashes can harm people](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html) who react to them.
+
 ## The story
 
 - [Fox Window hand sign](https://folklore.usc.edu/fox-window-hand-sign/), USC Digital Folklore Archives.

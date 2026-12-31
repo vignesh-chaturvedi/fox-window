@@ -1,6 +1,6 @@
 # Fox Window
 
-Make a window with your fingers, hold it up to your face, and see what is really there.
+Make a window with your fingers, hold it up to your face, and see what is really there. Or pull strings out of the air and play them.
 
 ### [Open it in your browser](https://vignesh-chaturvedi.github.io/fox-window/)
 
@@ -17,9 +17,19 @@ The person in these pictures is drawn. With your camera on, it is you.
 3. Touch your hands together and open them again for the next effect.
 4. Stretch past both edges to fill the whole picture. Touch your hands together to go back.
 
+5. For music, pinch **thumb and middle finger** of both hands and pull a string out. Let go, and it stays. Flick it to play.
+
 The first time you turn the camera on, the page fetches 10 to 20 MB of trackers. After that your browser has them.
 
 **Photo** and **Record** count down from three, so you have time to get your hands up. Clips come out full size, 4:5 or 9:16, ready to post. With **Beat** you tap along to a song, and the window changes on every beat.
+
+## Play strings in the air
+
+[![Two hands pluck strings that hang in the air. With each note the player and the room turn into another world: a sorcerer, manga, a demon, an X-ray, neon](docs/strings.webp)](https://vignesh-chaturvedi.github.io/fox-window/)
+
+The length of a string is its note: long is low, short is high. Press **Strings** to choose from five instruments, or to have a song put its strings up for you. It shows which one comes next, and waits. With **Play with effects** each string brings a world of its own. Clips are recorded with the sound.
+
+**[How to play](docs/strings.md)** has every hand sign, how long a string is for which note, and seven songs note by note.
 
 ## What you can see
 
@@ -39,6 +49,7 @@ What Scan writes next to your face is measured. Only the distance is an estimate
 - **The skeleton is a real one.** Every bone comes from the scans of [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/), an anatomy atlas, and is moved by the points tracked on your face, hands and shoulders. The picture adds up how much bone lies behind each pixel, the way an X-ray does.
 - **The anime characters are you.** Both are original designs, drawn as 3D figures in WebGL2 with hard shadows and ink lines. They turn, blink, smile and roar with you, and every joint of their fingers sits on yours. Fill the whole picture to see it.
 - **Edges are as sharp as your camera.** The tracker only knows a rough outline of you, so the page refines it against the full picture, down to strands of hair. Everything is drawn at the resolution of your screen.
+- **Every sound is made on the spot.** Plucked strings are worked out [as a wave in a loop](https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html), the piano from its overtones, and the hall around them from thousands of echoes. A note starts as soon as the tracker sees your finger cross the string.
 - **Nothing is sent anywhere.** The page and its workers refuse every request to another site.
 
 More in the [build plan](docs/plan.md) and the [research](docs/research.md) behind it.

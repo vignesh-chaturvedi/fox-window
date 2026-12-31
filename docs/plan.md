@@ -19,11 +19,13 @@ The name comes from Japanese folklore. A *kitsune no mado*, or fox's window, is 
 | Real bones for the X-ray | From the BodyParts3D atlas, which is free to use with credit. A first version sculpted the skull in code, and it looked soft next to real anatomy. |
 | Two anime characters of our own, as 3D figures | A first version let a neural network redraw your face. It looked like a cartoon of you, and nobody wants that. A character with its own hair, eyes and world does what fans expect, stays sharp at any size and costs less than a tenth of the graphics time. |
 | One drawn pixel for every pixel of the screen, and edges that are worked out instead of blurred | Glow and soft edges looked cheap. Lines, dots and masks now have edges exactly one pixel wide at any size. |
+| Strings with thumb and middle finger | Thumb and index finger already make the window. On recorded hands the middle finger never comes near the thumb while they do, so the two cannot be confused. |
+| Sounds made in code, not recordings | Nothing to download, every note in tune, and no licences. |
 | Hair, horns and fur made in code | They are the design. Generating them from curves makes them easy to change and adds nothing to the download. Only the face, hands and top come from a file of 350 kB. |
 
 ## Phases
 
-Each phase ends with a commit on `main`. All seven are done.
+Each phase ends with a commit on `main`. All eight are done.
 
 1. **The window.** Camera, trackers in workers, the gesture, the glowing window that sits behind your fingers, and a drawn performer for people without a camera.
    *Done when* the window opens, follows, closes and survives a hand that drops out, with tests for each.
@@ -38,6 +40,9 @@ Each phase ends with a commit on `main`. All seven are done.
 6. **Shipping it.** End-to-end tests with a fake camera, a proper README, and a live page.
 7. **Making it sharp.** After trying it for real: a full-HD camera, a point on every joint, real bones, anime characters instead of a cartoon filter, and every other effect redrawn with exact edges. Scan and Chrome are new.
    *Done when* a still at full resolution holds up on real people, in good light and on a noisy webcam.
+
+8. **Strings.** Pull strings out of the air with thumb and middle finger, and play them. Songs that wait for you, a handbook, and a world for each string.
+   *Done when* a recorded player's notes are heard on the right strings, and every hand that made a window before still does.
 
 ## Budget, on a MacBook Air M2
 

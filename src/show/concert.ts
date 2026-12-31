@@ -13,6 +13,8 @@ import type { Line } from '../strings/strings';
 import type { Director } from './director';
 
 const EVERY = SCALES.find(({ id }) => id === 'every')!;
+/** Seconds between two effects. Faster than three a second can harm people who react to flashes. */
+const REST = 0.34;
 
 /** Everything that happens when a string is plucked, and the songs to play on them. */
 export class Concert {
@@ -33,6 +35,8 @@ export class Concert {
   /** The start of the song that the performer has been told about. */
   private directed = Number.NaN;
   private aspect = 0;
+  private now = 0;
+  private cutAt = Number.NEGATIVE_INFINITY;
 
   constructor(
     private readonly player: Player,
@@ -117,6 +121,7 @@ export class Concert {
   /** Call once per drawn picture. */
   tick(time: number) {
     const { strings, stringsView } = this.player;
+    this.now = time;
     this.fit();
     this.lesson?.tick(time);
     strings.isMuted = this.lesson?.isPlaying ?? false;
@@ -167,6 +172,8 @@ export class Concert {
   /** Every string leads somewhere else, and always to the same place. */
   private travel(line: Line) {
     const { effects, director } = this;
+    if (this.now - this.cutAt < REST) return;
+    this.cutAt = this.now;
     // Seven steps at a time, so that neighbours look nothing alike.
     this.isCutting = true;
     director.choose(effects[(line.id * 7) % effects.length]!);
