@@ -250,6 +250,11 @@ describe('when strings are wanted', () => {
     expect(room.strings.lines).toHaveLength(1);
   });
 
+  it('half open hands that part do not open one either', () => {
+    const room = invited().play(0.4, () => framing(0.32, 0.35)).play(0.8, (t) => framing(0.32 + 0.4 * Math.min(1, t), 0.35));
+    expect(room.events).toEqual([]);
+  });
+
   it('a pinch makes a window go', () => {
     const room = invited().play(0.4, () => framing(0.36)).play(0.6, () => framing(0.6));
     expect(room.events).toEqual(['opened']);

@@ -8,8 +8,9 @@ export const TUNING = {
   /** Window area, in palm areas, needed to open and to stay open. */
   openSize: 0.9,
   closeSize: 0.42,
-  /** Thumb to index distance that both hands need to open a window. */
+  /** Thumb to index distance that both hands need to open a window, and when care is needed. */
   openSpread: 0.38,
+  openWithCare: 0.8,
   /** A straight finger measures 1, a fist about 0.35. */
   straight: 0.8,
   /** How long a pose must hold before it counts. */
@@ -194,7 +195,7 @@ export class FrameTracker {
         this.comeBack(outline, time);
       }
     }
-    this.refused = this.careful && !this.open && outline !== null && this.framing(outline) && !this.isAsked(outline, time);
+    this.refused = this.careful && !this.open && outline !== null && this.framing(outline) && this.isWide && !this.isAsked(outline, time);
     this.outline = outline;
   }
 
@@ -299,7 +300,12 @@ export class FrameTracker {
 
   /** Is this pose meant to open a window? If care is needed, hands have to meet first, and part again. */
   private isAsked(outline: Outline, time: number) {
-    return this.busy === 'none' && (!this.careful || (!outline.met && time - this.met < TUNING.meeting));
+    return this.busy === 'none' && (!this.careful || (this.isWide && !outline.met && time - this.met < TUNING.meeting));
+  }
+
+  /** Are both hands wide open? Those that play or pinch only half are. */
+  private get isWide() {
+    return this.slots.every((slot) => slot !== null && slot.shape.spread > TUNING.openWithCare);
   }
 
   /** From the whole picture back to the hands, once they frame something again. */

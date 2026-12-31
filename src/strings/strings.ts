@@ -13,8 +13,11 @@ export const PLAY = {
   reachMost: 0.115,
   /** One hand that pinches firmly in the open and gets this far draws a string behind it. */
   drawn: 0.09,
+  leaves: 0.02,
   /** One that crosses another string so soon after that was not drawing, but strumming. */
   strum: 0.35,
+  /** An end that is taken from a little further away gets this much closer with every sight. */
+  glide: 0.78,
   /** The other hand can still join in when it is this close to the loose end. */
   join: 0.4,
   /** Two hands further apart than this, in lengths of the longest string, do not mean the same one. */
@@ -78,7 +81,7 @@ export interface Touch {
   after: number;
 }
 
-/** Where a hand began to pinch in the open, and how far apart its fingers have been since. */
+/** Where a hand began to pinch in the open, and how far apart its fingers were on the way from there. */
 interface Start {
   at: Point;
   widths: number;
@@ -128,8 +131,10 @@ export class Strings {
   onGone: (line: Line) => void = () => {};
 
   private readonly at: [Point | null, Point | null, Point | null] = [null, null, null];
-  /** Hands that pinch in the open. */
+  /** Hands that pinch in the open, and where they began to. */
   private readonly free: (Start | null)[] = [null, null, null];
+  /** How far the end that a hand has just taken still is from its fingers. It glides there. */
+  private readonly slack: Point[] = [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }];
   /** The end that each hand would take if it pinched now, and how close it is to that. */
   private readonly aims: ({ end: End; readiness: number } | null)[] = [null, null, null];
   private readonly letGo = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
@@ -273,7 +278,10 @@ export class Strings {
     const palm = hand ? measureHand(hand).palm : 1;
     const before = this.tips[i];
     const speed = hand && before && time > before.time ? distance(hand.points[HAND.thumbTip]!, before.points[0]!) / palm / (time - before.time) : 0;
-    let at = pinch.update(hand, palm, time, { isEasy, isSecond: this.waits(1 - i), speed });
+    // Large hands are close to the camera, and need more room.
+    const reach = Math.max(PLAY.reachLeast, Math.min(PLAY.reachMost, PLAY.reach * palm));
+    const near = hand && isEasy && !had && !this.isMuted ? this.endNear(mix(hand.points[HAND.thumbTip]!, hand.points[HAND.indexTip]!, 0.3), reach) : null;
+    let at = pinch.update(hand, palm, time, { isEasy, enough: this.waits(1 - i) ? PINCH.closeSecond : near ? PINCH.closeAtEnd : 0, speed });
     const isAnother = at && had && distance(at, had) > PLAY.leap * palm;
     if (isAnother) {
       pinch.reset();
@@ -285,12 +293,8 @@ export class Strings {
       if (!other || distance(other, at) > PLAY.beside * palm) at = null;
     }
     this.at[i] = at;
-    // Large hands are close to the camera, and need more room.
-    const reach = Math.max(PLAY.reachLeast, Math.min(PLAY.reachMost, PLAY.reach * palm));
     // Hands at play come close to many ends. One that wants to take hold of one is slow, and its fingers are closing.
-    const isReady = hand && isEasy && !this.isMuted && speed < PINCH.fast && pinch.readiness > 0;
-    const aimed = !at && !had && isReady ? this.endNear(mix(hand.points[HAND.thumbTip]!, hand.points[HAND.indexTip]!, 0.3), reach) : null;
-    this.aims[i] = aimed && { end: aimed, readiness: pinch.readiness };
+    this.aims[i] = near && !at && speed < PINCH.fast ? { end: near, readiness: pinch.readiness } : null;
     if (at && !had) this.take(i, at, this.endNear(at, reach));
     else if (!at && had) this.release(i, (!isAnother && pinch.last) || had, time);
   }
@@ -305,8 +309,10 @@ export class Strings {
     // A hand that comes a little late, or slipped, gets its end of the string that is being pulled out.
     const loose = this.fresh && isHeld(this.fresh) ? this.fresh.ends.find((end) => end.by === null && distance(end, at) < PLAY.join) : undefined;
     const end = loose ?? near;
-    if (end) end.by = i;
-    else this.free[i] = { at, widths: 0, count: 0 };
+    if (end) {
+      end.by = i;
+      this.slack[i] = sub(end, at);
+    } else this.free[i] = { at: this.pinches[i]?.start ?? at, widths: 0, count: 0 };
     this.aims[i] = null;
   }
 
@@ -346,9 +352,12 @@ export class Strings {
   private draw(i: number, time: number) {
     const [start, at] = [this.free[i], this.at[i]];
     if (!start || !at || !this.isOpen || this.lines.length >= PLAY.most) return;
+    const gone = distance(start.at, at);
+    if (gone < PLAY.leaves) return;
+    // While the fingers close, the tracker is not sure of them. On the way it is.
     start.widths += this.pinches[i]?.width ?? 0;
     start.count++;
-    if (distance(start.at, at) < PLAY.drawn) return;
+    if (gone < PLAY.drawn || start.count < 3) return;
     // Hands often move on before their fingers have opened. That draws nothing.
     const isMeant = start.widths / start.count < PINCH.firm;
     this.free[i] = isMeant ? null : { at, widths: 0, count: 0 };
@@ -359,6 +368,7 @@ export class Strings {
   private pullOut(a: Point, b: Point, by: [number | null, number], time: number) {
     const line = this.put(a, b, this.ruler.at(distance(a, b)));
     [line.ends[0].by, line.ends[1].by] = by;
+    for (const i of by) if (i !== null) this.slack[i] = { x: 0, y: 0 };
     this.fresh = line;
     this.freshAt = time;
     this.onTune(line);
@@ -370,10 +380,11 @@ export class Strings {
       if (!isHeld(line)) continue;
       for (const end of line.ends) {
         const at = end.by === null ? null : this.at[end.by];
-        if (at) Object.assign(end, { x: at.x, y: at.y });
+        if (at) Object.assign(end, add(at, this.slack[end.by!]!));
       }
       this.tune(line);
     }
+    this.slack.forEach((slack, i) => (this.slack[i] = scale(slack, PLAY.glide)));
   }
 
   private tune(line: Line) {

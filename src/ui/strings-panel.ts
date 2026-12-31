@@ -42,7 +42,9 @@ export class StringsPanel {
     const panel = find('strings');
     // Whoever opens this wants strings, and need not know a special pinch for the first one.
     panel.addEventListener('toggle', (event) => {
-      if ((event as ToggleEvent).newState === 'open' && !concert.demo) strings.isInvited = true;
+      if ((event as ToggleEvent).newState !== 'open' || concert.demo) return;
+      strings.isInvited = true;
+      player.gesture.dismiss();
     });
 
     const songs = element('optgroup');

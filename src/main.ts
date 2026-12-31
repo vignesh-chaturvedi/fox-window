@@ -23,6 +23,8 @@ const SORRY: Record<CameraProblem, string> = {
   insecure: 'Browsers only share the camera with secure pages. Open this page over https.',
   unknown: 'The camera did not start. Try again.',
 };
+/** Seconds after which an open window is no accident. */
+const PURPOSE = 3;
 /** Seconds without a mouse or key before the buttons step aside. */
 const IDLE = 1.6;
 
@@ -189,6 +191,7 @@ const run = (player: Player) => {
   };
 
   let hadWorlds = false;
+  let held = 0;
   player.onFrame = (view: FrameView, time: number) => {
     director.watch(view, time);
     concert.tick(time);
@@ -200,8 +203,9 @@ const run = (player: Player) => {
     root.dataset.phase = view.phase;
     const { lines, grips } = player.strings;
     const busy = view.phase === 'open' || view.phase === 'full' || lines.length > 0;
-    // A window that was opened on purpose means that nobody wants strings any more.
-    if (view.event === 'opened' && !lines.length) player.strings.isInvited = false;
+    // Someone who holds a window for a while does not want strings any more.
+    if (view.phase !== 'open' || lines.length) held = time;
+    else if (time - held > PURPOSE) player.strings.isInvited = false;
     flag('strings', player.strings.isOpen);
     flag('quiet', live !== null && busy && time - touched > IDLE && !document.querySelector(':popover-open'));
     if (live && trackers) {

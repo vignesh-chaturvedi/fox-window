@@ -122,7 +122,7 @@ A clear glass version of you was also built. It needs to know the room behind yo
 
 - **Length to note.** Every note gets the same share of the length. Real strings halve their length for each octave, but hands cannot aim at the few centimetres that would leave for high notes.
 - **Which fingers.** On recorded window poses, thumb and middle finger never came closer than 0.79 palms. Next to windows a pinch counts from 0.38, and the index finger has to be 0.33 away, because one that pinches takes the middle finger along. Once somebody asks for strings, the index finger counts as well, from 0.27.
-- **Meant or not.** Hands often travel with their fingers half closed. On recorded hands those averaged 0.25 to 0.27 palms on the way, and pinches that meant it 0.12 to 0.18. So one hand only draws a string when the average is below 0.21.
+- **Meant or not.** Hands often travel with their fingers half closed. On recorded hands those averaged 0.21 palms or more on the way, and pinches that meant it 0.12 to 0.14. So one hand only draws a string when the average is below 0.18.
 - **Two hands.** While one pinches firmly, the other often only half does. If it keeps still, it counts from 0.43.
 - **Letting go** opens the fingers and moves the hand at the same time. A string therefore ends where the fingers were closest in the last fifth of a second.
 - **Pointing is not pinching.** A finger that pinches stays about 0.8 as long as when it is straight. One in a fist, where the thumb may rest on it, measures about 0.35.

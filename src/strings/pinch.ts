@@ -9,8 +9,10 @@ export const PINCH = {
   closeIndex: 0.27,
   /** While one hand pinches firmly, the other one often only half does. */
   closeSecond: 0.43,
-  /** Fingers that mean it are this close on average. Lazy ones, on their way to somewhere else, are at 0.25 or more. */
-  firm: 0.21,
+  /** Next to the end of a string it is clear what a hand wants. */
+  closeAtEnd: 0.36,
+  /** Fingers that mean it are at 0.12 to 0.14 on average. Lazy ones, on their way to somewhere else, at 0.21 or more. */
+  firm: 0.18,
   /** They let go once they are this much further apart than they were, within limits. */
   open: 0.3,
   openLeast: 0.36,
@@ -19,7 +21,7 @@ export const PINCH = {
   fast: 1.5,
   openFast: 0.16,
   /** A slower hand keeps still. */
-  still: 1,
+  still: 1.5,
   /** To touch again they must come this much closer than they were in between. Few people open their fingers wide. */
   again: 0.1,
   /** A pinching finger bends a little. One that is more curled than this only has the thumb resting on it. */
@@ -45,8 +47,9 @@ interface Step {
   at: Point;
   gap: number;
 }
-/** Letting go takes this long, in seconds. */
+/** Letting go takes this long, in seconds, and it may take that long until a touch is noticed. */
 const OPENING = 0.2;
+const NOTICED = 0.35;
 
 /**
  * Watches one hand for a thumb that touches another finger. Where hands may also
@@ -70,10 +73,11 @@ export class Pinch {
   private steps: Step[] = [];
 
   /**
-   * Where the fingers meet, or nothing if they do not. `isSecond` is for a hand
-   * whose partner already pinches, and `speed` is in palms a second.
+   * Where the fingers meet, or nothing if they do not. A hand that keeps still may
+   * do so less clearly when its partner already pinches, or at the end of a
+   * string: `enough` is how close is close then. `speed` is in palms a second.
    */
-  update(hand: Hand | null, palm: number, time: number, { isEasy = false, isSecond = false, speed = 0 } = {}): Point | null {
+  update(hand: Hand | null, palm: number, time: number, { isEasy = false, enough = 0, speed = 0 } = {}): Point | null {
     if (!hand) {
       this.reset();
       return null;
@@ -93,13 +97,17 @@ export class Pinch {
     this.easy = isEasy;
     const isClear = index < PINCH.closeIndex || gapTo(other) < PINCH.close;
     const touchesNow = isEasy
-      ? isClear || (isSecond && speed < PINCH.still && gap < PINCH.closeSecond)
+      ? isClear || (speed < PINCH.still && gap < enough)
       : gap < PINCH.close && index > PINCH.away && index > gap + PINCH.clear && time - this.indexAt > PINCH.indexRest;
     this.gap = gap;
     this.index = index;
     if (this.held) this.low = Math.min(this.low, gap);
     const limit = Math.max(PINCH.openLeast, Math.min(PINCH.openMost, this.low + PINCH.open)) + (speed > PINCH.fast ? PINCH.openFast : 0);
     const touches = this.held ? gap < limit : touchesNow && gap < this.high - PINCH.again;
+    // The thumb is in plain view. The finger behind it is often a guess.
+    const at = mix(thumb, tip, 0.3);
+    this.steps.push({ time, at, gap });
+    if (this.steps.length > 14) this.steps.shift();
     if (touches === this.held) this.since = Number.NaN;
     else {
       if (Number.isNaN(this.since)) this.since = time;
@@ -108,22 +116,22 @@ export class Pinch {
         this.since = Number.NaN;
         this.high = gap;
         if (touches) {
-          this.steps = [];
+          this.start = this.steps.find((step) => step.time > time - NOTICED && step.gap < PINCH.close)?.at ?? at;
+          this.steps = [{ time, at, gap }];
           this.low = gap;
           this.sure = false;
-          this.helped = isEasy && !isClear;
+          this.helped = isEasy && !isClear && enough === PINCH.closeSecond;
         }
       }
     }
     if (!this.held) return null;
     if (gap < PINCH.closeIndex) this.helped = false;
     this.sure ||= straightness([3, 2, 1, 0].map((k) => hand.world[finger - k]!)) > PINCH.straight;
-    // The thumb is in plain view. The finger behind it is often a guess.
-    const at = mix(thumb, tip, 0.3);
-    this.steps.push({ time, at, gap });
-    if (this.steps.length > 12) this.steps.shift();
     return at;
   }
+
+  /** Where the fingers first touched. That is noticed a little later. */
+  start: Point | null = null;
 
   /** Is it more than a thumb that rests on a curled finger, as when a hand points at something? */
   get isSure() {
@@ -166,6 +174,7 @@ export class Pinch {
   reset() {
     this.held = false;
     this.easy = true;
+    this.steps = [];
     this.since = Number.NaN;
     this.gap = this.index = this.high = 1;
   }
