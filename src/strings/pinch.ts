@@ -1,25 +1,30 @@
 import { distance, mix, type Point } from '../gesture/geometry';
-import { HAND, type Hand } from '../gesture/hand';
+import { HAND, straightness, type Hand } from '../gesture/hand';
 
 /** Distances are in palms and times in seconds. */
 export const PINCH = {
-  /** Fingertips this close are touching. */
-  close: 0.3,
+  /** Fingertips this close are touching. The tracker often cannot see where exactly the hidden one is. */
+  close: 0.38,
   /** They let go once they are this much further apart than they were, within limits. */
   open: 0.3,
   openLeast: 0.36,
-  openMost: 0.5,
+  openMost: 0.6,
+  /** Before they can touch again, they must have been this far apart. */
+  apart: 0.46,
+  /** A pinching finger bends a little. One that is more curled than this only has the thumb resting on it. */
+  straight: 0.56,
   /** From here on they are about to. */
   opening: 0.12,
   /** Fingers this close will touch in a moment, if the index finger stays out of it. */
-  soon: 0.55,
-  /** The window's pinch uses the index finger, so here it must be out of the way. */
-  away: 0.36,
-  clear: 0.1,
+  soon: 0.6,
+  /** The window's pinch uses the index finger, so here it must be out of the way. Below 0.3, one gets mistaken for the other. */
+  away: 0.33,
+  clear: 0.08,
   /** How long a touch must last, and how long letting go. */
   after: 0.07,
   letGo: 0.035,
   /** When the index finger lets go, the others are often still close for a moment. */
+  indexTouch: 0.22,
   indexRest: 0.2,
 } as const;
 
@@ -38,6 +43,7 @@ export class Pinch {
   private low = 1;
   private gap = 1;
   private index = 1;
+  private sure = false;
   private since = Number.NaN;
   private dropped = false;
   private indexAt = Number.NEGATIVE_INFINITY;
@@ -50,12 +56,13 @@ export class Pinch {
       return null;
     }
     const thumb = hand.points[HAND.thumbTip]!;
-    const tip = this.fingers.map((i) => hand.points[i]!).reduce((best, p) => (distance(p, thumb) < distance(best, thumb) ? p : best));
+    const finger = this.fingers.reduce((best, i) => (distance(hand.points[i]!, thumb) < distance(hand.points[best]!, thumb) ? i : best));
+    const tip = hand.points[finger]!;
     const gap = distance(tip, thumb) / palm;
     const index = this.fingers.includes(HAND.indexTip) ? Infinity : distance(hand.points[HAND.indexTip]!, thumb) / palm;
-    if (index < PINCH.close) this.indexAt = time;
+    if (index < PINCH.indexTouch) this.indexAt = time;
 
-    if (gap > PINCH.openLeast) this.dropped = false;
+    if (gap > PINCH.apart) this.dropped = false;
     const isNew = !this.dropped && gap < PINCH.close && index > PINCH.away && index > gap + PINCH.clear && time - this.indexAt > PINCH.indexRest;
     this.gap = gap;
     this.index = index;
@@ -68,19 +75,32 @@ export class Pinch {
       if (time - this.since >= (touches ? PINCH.after : PINCH.letGo)) {
         this.held = touches;
         this.since = Number.NaN;
+        this.dropped = !touches && gap <= PINCH.apart;
         if (touches) {
           this.steps = [];
           this.low = gap;
+          this.sure = false;
         }
       }
     }
     if (!this.held) return null;
+    this.sure ||= straightness([3, 2, 1, 0].map((k) => hand.world[finger - k]!)) > PINCH.straight;
     // Fingers that are already apart no longer say where the string ends.
     if (gap >= limit && this.steps.length) return this.steps.at(-1)!.at;
     const at = mix(thumb, tip, 0.5);
     this.steps.push({ time, at, firm: gap < PINCH.close });
     if (this.steps.length > 12) this.steps.shift();
     return at;
+  }
+
+  /** Is it more than a thumb that rests on a curled finger, as when a hand points at something? */
+  get isSure() {
+    return this.held && this.sure;
+  }
+
+  /** Where they touch now, sure or not. */
+  get at(): Point | null {
+    return this.held ? (this.steps.at(-1)?.at ?? null) : null;
   }
 
   /** Are the fingers about to touch, or touching already? */

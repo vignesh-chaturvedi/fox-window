@@ -130,6 +130,11 @@ describe('the coach, about strings', () => {
     expect(say(coach, { pinching: 0, up: 1, made: 1, plucked: 1 }, 11, 13)).toBeNull();
   });
 
+  it('names the other finger to those who pinch with the index finger', () => {
+    const thread = { from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, strength: 1 };
+    expect(say(new Coach(), { pinching: 0, up: 0, made: 0, plucked: 0 }, 0, 1.6, { ...ready, thread })).toMatch(/middle finger/);
+  });
+
   it('says how to open a window next to strings', () => {
     const strings = { pinching: 0, up: 2, made: 2, plucked: 9 };
     expect(say(new Coach(), strings, 0, 2, { ...ready, isRefused: true })).toMatch(/meet first/);

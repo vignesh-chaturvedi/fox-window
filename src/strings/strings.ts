@@ -9,6 +9,8 @@ export const PLAY = {
   most: 12,
   /** A pinch this close to the end of a string takes hold of it. */
   reach: 0.055,
+  /** Hands this close that both seem to pinch do so, in palms, even if it does not look like it. */
+  beside: 1.8,
   /** A string pulled in shorter than this share of the shortest one is thrown away. */
   tooShort: 0.62,
   /** Nearly level or upright strings become exactly so, in radians. */
@@ -196,6 +198,11 @@ export class Strings {
     if (at && had && distance(at, had) > PLAY.leap * palm) {
       pinch.reset();
       at = null;
+    }
+    if (at && !had && !pinch.isSure) {
+      // A thumb that rests on a curled finger is no pinch, and that hand may play.
+      const other = this.pinches[1 - i]!.at;
+      if (!other || distance(other, at) > PLAY.beside * palm) at = null;
     }
     this.at[i] = at;
     if (at && !had) {

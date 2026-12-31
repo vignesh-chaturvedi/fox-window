@@ -158,6 +158,20 @@ describe('pulling a string', () => {
     expect(room.events).toEqual([]);
   });
 
+  it('is not confused by hands that point, with the thumb on a curled finger', () => {
+    const pointing = pinching({ x: 0.5, y: 0.4 }, { x: 1.2, y: 0.4 });
+    for (const { world } of pointing) {
+      const { x, y, z } = world[9]!;
+      // The tip of the middle finger is back at its knuckle.
+      world[10] = { x: x + 0.035, y, z };
+      world[11] = { x: x + 0.03, y, z: z + 0.03 };
+      world[12] = { x: x + 0.008, y, z: z + 0.03 };
+    }
+    const { strings } = new Room().play(1, () => pointing);
+    expect(strings.isPinching).toBe(false);
+    expect(strings.lines).toHaveLength(0);
+  });
+
   it('needs both hands', () => {
     const { strings } = new Room().play(1, () => pinching({ x: 0.5, y: 0.4 }, { x: 1.2, y: 0.4 }).slice(0, 1));
     expect(strings.lines).toHaveLength(0);

@@ -4,6 +4,7 @@ const HINTS = {
   start: 'Hold both hands up, on either side of your face.',
   other: 'Now bring up your other hand.',
   stretch: 'Stretch your thumbs and index fingers apart.',
+  finger: 'Open your fingers for a window. For a string, pinch with the middle finger instead.',
   light: 'Can’t see your hands. Try more light, or step back a little.',
   again: 'Bring your hands together and open them again for the next one.',
   full: 'Stretch past both edges to fill the whole picture.',
@@ -31,6 +32,8 @@ export interface StringNews {
   made: number;
   plucked: number;
 }
+/** What it needs to know about the window. */
+type Glance = Pick<FrameView, 'phase' | 'event'> & Partial<Pick<FrameView, 'isRefused' | 'thread'>>;
 const NO_STRINGS: StringNews = { pinching: 0, up: 0, made: 0, plucked: 0 };
 
 /**
@@ -46,10 +49,12 @@ export class Coach {
   private lesson: { text: string; until: number } | null = null;
 
   /** `hands` is how many are in the picture. Returns what to say, or nothing. */
-  watch({ phase, event, isRefused = false }: Pick<FrameView, 'phase' | 'event'> & Partial<Pick<FrameView, 'isRefused'>>, hands: number, time: number, strings = NO_STRINGS): string | null {
+  watch({ phase, event, isRefused = false, thread }: Glance, hands: number, time: number, strings = NO_STRINGS): string | null {
     const open = phase === 'open' || phase === 'full';
     const playing = strings.up > 0 || strings.pinching > 0;
-    const state = open ? phase : isRefused ? 'refused' : playing ? `strings ${strings.pinching} ${Math.min(1, strings.up)}` : hands >= 2 ? 'ready' : hands === 1 ? 'one' : 'none';
+    // Both index fingers on their thumbs. That holds a window shut, and pulls no string.
+    const pinched = thread !== undefined && thread.strength > 0.9;
+    const state = open ? phase : isRefused ? 'refused' : playing ? `strings ${strings.pinching} ${Math.min(1, strings.up)}` : pinched ? 'pinched' : hands >= 2 ? 'ready' : hands === 1 ? 'one' : 'none';
     if (state !== this.state) {
       this.state = state;
       this.since = time;
@@ -70,6 +75,7 @@ export class Coach {
     if (this.windows >= 2 && !strings.made && !this.given.has('invite')) this.teach('invite', time, waited > 1);
     if (this.lesson?.text === HINTS.invite && time < this.lesson.until) return this.lesson.text;
     this.lesson = null;
+    if (state === 'pinched') return waited > 1.2 ? HINTS.finger : null;
     if (waited < PATIENCE) return null;
     if (state === 'ready') return HINTS.stretch;
     if (state === 'one') return HINTS.other;
