@@ -87,7 +87,8 @@ export class Pinch {
     this.sure ||= straightness([3, 2, 1, 0].map((k) => hand.world[finger - k]!)) > PINCH.straight;
     // Fingers that are already apart no longer say where the string ends.
     if (gap >= limit && this.steps.length) return this.steps.at(-1)!.at;
-    const at = mix(thumb, tip, 0.5);
+    // The thumb is in plain view. The finger behind it is often a guess.
+    const at = mix(thumb, tip, 0.3);
     this.steps.push({ time, at, firm: gap < PINCH.close });
     if (this.steps.length > 12) this.steps.shift();
     return at;

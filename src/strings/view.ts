@@ -1,5 +1,5 @@
 import type { EffectFrame } from '../effects/effect';
-import { mix, type Point } from '../gesture/geometry';
+import { distance, mix, type Point } from '../gesture/geometry';
 import { HAND, straightness, type Hand } from '../gesture/hand';
 import type { GL } from '../render/gl';
 import type { Colour, Ink } from '../render/ink';
@@ -25,6 +25,8 @@ export const colourOf = (note: number, alpha = 1): Colour => {
 
 /** Pieces that a swinging string is drawn in. */
 const PIECES = 44;
+/** A pinch this close to a thumb belongs to that hand, in picture heights. */
+const HOLD = 0.1;
 /** Seconds that a fingertip's trail lasts. */
 const TRAIL = 0.2;
 const TIPS = [HAND.thumbTip, HAND.indexTip, HAND.middleTip, HAND.ringTip, HAND.littleTip];
@@ -58,7 +60,9 @@ export class StringsView {
   }
 
   draw(ink: Ink, strings: Strings, { view, time }: EffectFrame) {
-    if (strings.lines.length) this.drawTrails(ink, view.hands, time);
+    // A hand that holds a string is not playing.
+    const free = view.hands.filter(({ points }) => !strings.grips.some((grip) => grip && distance(grip, points[HAND.thumbTip]!) < HOLD));
+    if (strings.lines.length) this.drawTrails(ink, free, time);
     for (const line of strings.lines) this.drawLine(ink, strings, line, time);
     for (const grip of strings.grips) {
       if (!grip) continue;

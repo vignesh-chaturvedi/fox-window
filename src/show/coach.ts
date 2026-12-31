@@ -9,6 +9,7 @@ const HINTS = {
   again: 'Bring your hands together and open them again for the next one.',
   full: 'Stretch past both edges to fill the whole picture.',
   release: 'Lower your hands if you like. Touch them together to go back.',
+  worlds: 'Each string brings an effect of its own. Touch your hands together to go back.',
   invite: 'Now try music: pinch thumb and middle finger, both hands, and pull a string out.',
   second: 'Pinch with thumb and middle finger of the other hand too.',
   keep: 'Longer is lower, shorter is higher. Let go, and it stays.',
@@ -66,7 +67,7 @@ export class Coach {
     const waited = time - this.since;
 
     if (open) {
-      if (phase === 'full') this.teach('release', time, waited > 1);
+      if (phase === 'full') this.teach(strings.up ? 'worlds' : 'release', time, waited > 1);
       else if (this.windows === 1) this.teach('again', time, time - this.opened > 3);
       else if (this.windows >= 3) this.teach('full', time, time - this.opened > 1.5);
       return this.said(time);

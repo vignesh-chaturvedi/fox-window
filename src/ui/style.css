@@ -331,7 +331,7 @@ html[data-strings] #hint:not(:empty) {
   top: auto;
   bottom: 8.5rem;
 }
-html[data-strings][data-quiet] #hint:not(:empty) {
+html[data-strings][data-quiet]:not(:has(footer :focus-visible)) #hint:not(:empty) {
   bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
 html:not([data-mode='welcome']) #concert-open {
@@ -577,8 +577,8 @@ html[data-counting] :is(header, footer, #hint, #welcome, #caption, #concert) {
 html[data-mode='welcome'][data-strings] #stage {
   translate: none;
 }
-/* Hands that hold a window or play cannot use buttons, so the buttons step aside. */
-html[data-quiet] :is(header, footer, #concert):not(:focus-within) {
+/* Hands that hold a window or play cannot use buttons, so the buttons step aside. Not for those who use the keyboard. */
+html[data-quiet] :is(header, footer, #concert):not(:has(:focus-visible)) {
   opacity: 0;
   pointer-events: none;
 }
@@ -637,7 +637,7 @@ html[data-quiet] :is(header, footer, #concert):not(:focus-within) {
   html[data-mode='welcome'] #concert {
     top: calc(56.25vw + 1rem);
   }
-  html[data-strings]:not([data-quiet]) #hint:not(:empty) {
+  html[data-strings]:is(:not([data-quiet]), :has(footer :focus-visible)) #hint:not(:empty) {
     bottom: 11.5rem;
   }
 }
