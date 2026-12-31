@@ -4,6 +4,7 @@ import { calm, find } from './dom';
 /** The row of effects to pick from. */
 export class Gallery {
   private readonly buttons = new Map<EffectKind, HTMLButtonElement>();
+  private readonly row = find('gallery');
 
   constructor(effects: readonly EffectKind[], pick: (kind: EffectKind) => void) {
     for (const kind of effects) {
@@ -18,11 +19,15 @@ export class Gallery {
       button.addEventListener('click', () => pick(kind));
       this.buttons.set(kind, button);
     }
-    find('gallery').append(...this.buttons.values());
+    this.row.append(...this.buttons.values());
   }
 
   mark(current: EffectKind) {
     for (const [kind, button] of this.buttons) button.ariaPressed = String(kind === current);
-    this.buttons.get(current)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm() ? 'instant' : 'smooth' });
+    const button = this.buttons.get(current)?.getBoundingClientRect();
+    if (!button) return;
+    // `scrollIntoView` would move everything around the row as well.
+    const row = this.row.getBoundingClientRect();
+    this.row.scrollBy({ left: button.x + button.width / 2 - row.x - row.width / 2, behavior: calm() ? 'instant' : 'smooth' });
   }
 }

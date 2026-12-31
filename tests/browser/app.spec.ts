@@ -25,6 +25,18 @@ test('the performer opens the window, and brings a new effect each time', async 
   await phase(page, 'open');
   await picked(page, 'The past');
   await picked(page, 'Code rain');
+  // The page itself stays where it is, whichever button gets into view.
+  await effect(page, 'X-ray').focus();
+  await page.waitForTimeout(400);
+  expect(await page.locator('main').evaluate((main) => [main.scrollLeft, main.scrollTop])).toEqual([0, 0]);
+});
+
+test('a row of effects that is too long scrolls to the current one', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?effect=rain');
+  await expect(effect(page, 'Code rain')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('1');
+  await expect(effect(page, 'X-ray')).toBeInViewport({ ratio: 1 });
 });
 
 test('real hands in front of the camera open the window', async ({ page }) => {
