@@ -20,10 +20,14 @@ export class Studio {
   private address = '';
   private wasPaused = false;
 
-  /** `resume` sets a paused demo going again, since a clip needs movement. */
+  /**
+   * `resume` sets a paused demo going again, since a clip needs movement.
+   * `listen` gives the sound of the strings, if this browser can play them.
+   */
   constructor(
     private readonly player: Player,
     private readonly resume: () => void,
+    private readonly listen: () => MediaStream | null,
   ) {
     find('photo').addEventListener('click', () => void this.photo());
     find('stop').addEventListener('click', () => void this.record());
@@ -49,10 +53,13 @@ export class Studio {
   /** Starts a recording, or ends the one that is running. */
   async record() {
     if (this.recording) return this.finish();
-    if (this.busy || !canRecord() || !(await this.countDown())) return;
+    if (this.busy || !canRecord()) return;
+    // Sound may only start with a click, and the countdown comes after that.
+    const sound = this.listen();
+    if (!(await this.countDown())) return;
     if (this.player.paused) this.resume();
     this.player.steady = true;
-    this.recording = new Recording(this.player.stage.canvas);
+    this.recording = new Recording(this.player.stage.canvas, sound);
     flag('recording', true);
     find('stop').focus();
     this.tick();

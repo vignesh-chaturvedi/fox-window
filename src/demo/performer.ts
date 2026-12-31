@@ -1,5 +1,5 @@
 import { FACE_POINTS } from '../face/reference-face';
-import type { Point } from '../gesture/geometry';
+import { distance, type Point } from '../gesture/geometry';
 import type { Hand } from '../gesture/hand';
 import { HALF_VIEW, MOODS, type Body, type Face, type Mood, type Tracking } from '../tracking/types';
 
@@ -85,8 +85,11 @@ export interface Scene extends Tracking {
 export class Performer {
   constructor(readonly aspect = 16 / 9) {}
 
-  /** Where everything is at `time`. Pure, so any moment can be drawn again. */
-  pose(time: number): Scene {
+  /**
+   * Where everything is at `time`. Pure, so any moment can be drawn again. Hands
+   * can be given, for someone who does more than opening windows.
+   */
+  pose(time: number, given?: Hand[]): Scene {
     const stretch = stretchAt(time);
     const talking = Math.max(0, Math.sin(time * 5.3) * Math.sin(time * 1.7 + 0.5));
     const mouth = 0.75 * talking;
@@ -98,7 +101,7 @@ export class Performer {
       x: middle.x + 0.03 * Math.sin(time * 0.8) * stretch,
       y: middle.y + 0.012 * Math.sin(time * 1.3) + 0.05 * (1 - stretch),
     };
-    const hands = ([-1, 1] as const).map((side) => this.hand(side, at, width, tilt, stretch, time));
+    const hands = given ?? ([-1, 1] as const).map((side) => this.hand(side, at, width, tilt, stretch, time));
     return { time, mouth, face, hands, body: this.body(time, hands) };
   }
 
@@ -440,6 +443,8 @@ export class Performer {
       [[5, 6, 7, 8], [0.027, 0.024, 0.021, 0.017]],
       [[1, 2, 3, 4], [0.036, 0.03, 0.025, 0.02]],
     ];
+    // A finger that reaches for the thumb passes in front of its neighbour.
+    if (distance(p[12]!, p[4]!) < 0.09) fingers.splice(2, 2, fingers[3]!, fingers[2]!);
     const chain = ([joints, sizes]: [number[], number[]], grow: number, dx = 0, dy = 0) => {
       for (let i = 1; i < joints.length; i++) {
         const [a, b] = [p[joints[i - 1]!]!, p[joints[i]!]!];

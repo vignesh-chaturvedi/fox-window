@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EffectKind } from '../src/effects/effect';
 import type { FrameView } from '../src/gesture/frame-tracker';
 import { fileName } from '../src/show/capture';
-import { Coach } from '../src/show/coach';
+import { Coach, type StringNews } from '../src/show/coach';
 import { Director } from '../src/show/director';
 import { Tempo } from '../src/show/tempo';
 
@@ -99,6 +99,40 @@ describe('the coach', () => {
     expect(run(coach, open, 2, 0.1, 6).some((text) => text?.includes('together'))).toBe(true);
     expect(run(coach, open, 2, 10, 20)).toEqual([null]);
     expect(run(coach, { event: null, phase: 'searching' }, 0, 20, 30)).toEqual([null]);
+  });
+});
+
+describe('the coach, about strings', () => {
+  const ready = { event: null, phase: 'ready' } as const;
+  const say = (coach: Coach, strings: StringNews, from: number, to: number, view: Parameters<Coach['watch']>[0] = ready) => {
+    let last: string | null = null;
+    for (let t = from; t < to; t += 0.1) last = coach.watch(view, 2, t, strings);
+    return last;
+  };
+
+  it('invites to play, once the window works', () => {
+    const coach = new Coach();
+    const quiet = { pinching: 0, up: 0, made: 0, plucked: 0 };
+    coach.watch({ event: 'opened', phase: 'open' }, 2, 0);
+    say(coach, quiet, 0.1, 9, open);
+    coach.watch({ event: 'opened', phase: 'open' }, 2, 9);
+    say(coach, quiet, 9.1, 12, open);
+    expect(say(coach, quiet, 12, 14)).toMatch(/thumb and middle finger/);
+    expect(say(coach, quiet, 14, 24)).toMatch(/Stretch/);
+    expect(say(coach, quiet, 24, 25)).toMatch(/Stretch/);
+  });
+
+  it('teaches each step when it is needed', () => {
+    const coach = new Coach();
+    expect(say(coach, { pinching: 1, up: 0, made: 0, plucked: 0 }, 0, 2)).toMatch(/other hand/);
+    expect(say(coach, { pinching: 2, up: 1, made: 0, plucked: 0 }, 2, 4)).toMatch(/Longer is lower/);
+    expect(say(coach, { pinching: 0, up: 1, made: 1, plucked: 0 }, 9, 11)).toMatch(/Flick/);
+    expect(say(coach, { pinching: 0, up: 1, made: 1, plucked: 1 }, 11, 13)).toBeNull();
+  });
+
+  it('says how to open a window next to strings', () => {
+    const strings = { pinching: 0, up: 2, made: 2, plucked: 9 };
+    expect(say(new Coach(), strings, 0, 2, { ...ready, isRefused: true })).toMatch(/meet first/);
   });
 });
 

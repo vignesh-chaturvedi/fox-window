@@ -89,6 +89,60 @@ test('a clip can be recorded and saved', async ({ page }) => {
   expect((await download).suggestedFilename()).toMatch(/^fox-window-[\d-]+\.(mp4|webm)$/);
 });
 
+const putUp = async (page: Page, song: string) => {
+  await page.getByRole('button', { name: 'Strings' }).click();
+  await page.getByRole('combobox', { name: 'Strings' }).selectOption(song);
+  await expect(page.getByRole('region', { name: song })).toBeVisible();
+};
+
+test('strings go up for a song, wait for the right one, and come down again', async ({ page }) => {
+  await page.goto('/?effect=past');
+  await putUp(page, 'Ode to Joy');
+  const lesson = page.getByRole('region', { name: 'Ode to Joy' });
+  await expect(lesson).toContainText('0 of 30');
+  // The first note is the top string on the left. A mouse plucks it too.
+  await page.mouse.move(330, 120);
+  await page.mouse.move(330, 420, { steps: 12 });
+  await expect(lesson).toContainText('1 of 30');
+  await page.getByRole('button', { name: 'Take them down' }).click();
+  await expect(lesson).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Fox Window' })).toBeVisible();
+});
+
+test('the page plays a song, and a clip has the sound in it', async ({ page }) => {
+  await page.goto('/?effect=past');
+  await putUp(page, 'Ode to Joy');
+  await page.keyboard.press('r');
+  const stop = page.getByRole('button', { name: 'Stop recording' });
+  await expect(stop).toBeVisible();
+  await page.keyboard.press('m');
+  await page.waitForTimeout(3000);
+  await stop.click();
+  const video = page.getByRole('dialog', { name: 'Your clip' }).locator('video');
+  await expect(video).toBeVisible();
+  const loudest = await video.evaluate(async ({ src }: HTMLVideoElement) => {
+    const sound = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await (await fetch(src)).arrayBuffer());
+    return sound.getChannelData(0).reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+  });
+  expect(loudest).toBeGreaterThan(0.05);
+});
+
+test('the handbook shows how to play', async ({ page }) => {
+  await page.goto('/?effect=past');
+  await page.getByRole('button', { name: 'Strings' }).click();
+  await page.getByRole('button', { name: 'How to play' }).click();
+  const handbook = page.getByRole('dialog', { name: 'Playing the strings' });
+  await expect(handbook).toBeVisible();
+  for (const picture of await handbook.getByRole('img').all()) {
+    await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  }
+  await expect(handbook).toContainText('C4');
+  await handbook.getByText('Für Elise').click();
+  await handbook.getByRole('button', { name: 'Put up the strings' }).click();
+  await expect(handbook).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Für Elise' })).toBeVisible();
+});
+
 test('a blocked camera is explained, and can be tried again', async ({ page }) => {
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('No', 'NotAllowedError'));

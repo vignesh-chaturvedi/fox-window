@@ -6,12 +6,14 @@ import { EFFECTS, effectById } from './effects';
 import type { EffectKind } from './effects/effect';
 import type { FrameView } from './gesture/frame-tracker';
 import { Coach } from './show/coach';
+import { Concert } from './show/concert';
 import { Director } from './show/director';
 import { Trackers } from './tracking/trackers';
 import { BeatPanel } from './ui/beat-panel';
 import { calm, find, flag, memory, say, wait } from './ui/dom';
 import { Gallery } from './ui/gallery';
 import { SettingsPanel } from './ui/settings-panel';
+import { StringsPanel } from './ui/strings-panel';
 import { Studio } from './ui/studio';
 
 const SORRY: Record<CameraProblem, string> = {
@@ -53,23 +55,31 @@ const run = (player: Player) => {
     director.choose(kind);
   });
   const beat = new BeatPanel(director, () => plan());
-  const studio = new Studio(player, () => still(false));
+  const concert = new Concert(player, director, EFFECTS);
+  const studio = new Studio(player, () => still(false), () => {
+    concert.wake();
+    return concert.band.stream;
+  });
   let trackers: Trackers | null = null;
   let live: LiveSource | null = null;
   let coach = new Coach();
 
   /** Tells the player what may come next, so cuts on the beat have no gaps. */
   const plan = () => {
-    player.deck = director.onTheBeat ? EFFECTS : [];
+    player.deck = director.onTheBeat || concert.wantsWorlds ? EFFECTS : [];
     player.upcoming = director.onTheBeat ? director.next : null;
   };
   director.onChange = (kind) => {
     player.effect = kind;
     gallery.mark(kind);
-    if (live && !director.onTheBeat) tell(kind);
+    if (live && !director.onTheBeat && !concert.isCutting) tell(kind);
     plan();
   };
   director.onBeat = () => player.stage.flash();
+  const strings = new StringsPanel(concert, player, () => {
+    if (player.paused) still(false);
+    plan();
+  });
   gallery.mark(director.current);
 
   const showDemo = () => {
@@ -77,7 +87,8 @@ const run = (player: Player) => {
     root.dataset.mode = 'welcome';
     say(hint, '');
     settings.demo();
-    player.use((stage, give) => new DemoSource(stage, give));
+    strings.reset();
+    player.use((stage, give) => (concert.demo = new DemoSource(stage, give)));
   };
 
   const showCamera = async (id?: string) => {
@@ -94,9 +105,13 @@ const run = (player: Player) => {
         say(problem, 'The camera stopped. Connect it again, then try once more.');
       };
       player.paused = false;
+      concert.demo = null;
+      const song = strings.current;
       player.use((stage, give) => (live = new LiveSource(stage, camera, trackers!, give)));
       coach = new Coach();
       root.dataset.mode = 'live';
+      // A song that was picked before the camera was on is still wanted.
+      strings.put(song);
       await settings.live(camera.id, camera.facesYou);
     } catch (error) {
       if (!(error instanceof CameraError)) console.error(error);
@@ -119,8 +134,25 @@ const run = (player: Player) => {
     player.paused = on;
     say(pause, on ? 'Play the demo' : 'Pause the demo');
   };
-  open.addEventListener('click', () => void showCamera());
+  const useCamera = () => {
+    concert.wake();
+    void showCamera();
+  };
+  open.addEventListener('click', useCamera);
+  find('concert-open').addEventListener('click', useCamera);
   pause.addEventListener('click', () => still(!player.paused));
+
+  // Strings can be plucked with a mouse or a finger on the screen, too.
+  let pointer: { x: number; y: number; time: number } | null = null;
+  player.stage.canvas.addEventListener('pointermove', ({ clientX, clientY, timeStamp }) => {
+    const { stage } = player;
+    const box = stage.canvas.getBoundingClientRect();
+    const [x, y, width, height] = stage.view;
+    const next = { x: x + ((clientX - box.x) / box.width) * width, y: y + ((clientY - box.y) / box.height) * height, time: timeStamp / 1000 };
+    if (pointer && !player.strings.isMuted) player.strings.drag(pointer, next, next.time, next.time - pointer.time);
+    pointer = next;
+  });
+  player.stage.canvas.addEventListener('pointerleave', () => (pointer = null));
 
   let touched = 0;
   const touch = () => (touched = performance.now() / 1000);
@@ -140,15 +172,24 @@ const run = (player: Player) => {
     say(find('timings'), lines.join('\n'));
   };
 
+  let hadWorlds = false;
   player.onFrame = (view: FrameView, time: number) => {
     director.watch(view, time);
+    concert.tick(time);
+    strings.watch();
+    if (concert.wantsWorlds !== hadWorlds) {
+      hadWorlds = concert.wantsWorlds;
+      plan();
+    }
     root.dataset.phase = view.phase;
-    const busy = view.phase === 'open' || view.phase === 'full';
+    const { lines, grips } = player.strings;
+    const busy = view.phase === 'open' || view.phase === 'full' || lines.length > 0;
+    flag('strings', lines.length > 0);
     flag('quiet', live !== null && busy && time - touched > IDLE && !document.querySelector(':popover-open'));
     if (live && trackers) {
       if (trackers.failed) say(hint, 'Hand tracking did not start. Reload the page to try again.');
       else if (!trackers.handsReady) say(hint, 'Getting ready');
-      else say(hint, coach.watch(view, player.hands, time) ?? '');
+      else say(hint, coach.watch(view, player.hands, time, { pinching: grips.filter(Boolean).length, up: lines.length, made: concert.made, plucked: concert.plucked }) ?? '');
     }
     if (!find('timings').hidden) measure(time);
   };
@@ -158,6 +199,9 @@ const run = (player: Player) => {
     p: () => void studio.photo(),
     r: () => void studio.record(),
     t: () => beat.tap(),
+    m: () => strings.toggle(),
+    w: () => strings.fill(),
+    x: () => concert.takeDown(),
     f: () => find('expand').click(),
   };
   addEventListener('keydown', (event) => {
@@ -183,7 +227,7 @@ const run = (player: Player) => {
   // People who asked for less movement see it work once, and then a still.
   if (calm()) void wait(2.4).then(() => live || still(true));
 
-  if (import.meta.env.DEV) Object.assign(window, { player, director, EFFECTS, trackers: () => trackers });
+  if (import.meta.env.DEV) Object.assign(window, { player, director, concert, strings, EFFECTS, trackers: () => trackers });
 };
 
 try {

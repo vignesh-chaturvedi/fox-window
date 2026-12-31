@@ -1,5 +1,6 @@
 import { Performer } from '../demo/performer';
 import type { EffectKind } from '../effects/effect';
+import type { Hand } from '../gesture/hand';
 import type { Stage } from '../render/stage';
 import type { Moment, Source } from './source';
 
@@ -18,6 +19,8 @@ export class DemoSource implements Source {
   private readonly performer = new Performer(this.aspect);
   private readonly paper = sheet(SIZE);
   private readonly cutOut = sheet(CUT_OUT);
+  /** What the hands do instead of opening windows, if anything. */
+  hands: ((time: number) => Hand[]) | null = null;
   private wantsPerson = false;
   private began = Number.NaN;
   private last = 0;
@@ -43,7 +46,7 @@ export class DemoSource implements Source {
     if (time - this.last < 1 / 70) return;
     this.last = time;
     const { stage, performer, paper, cutOut } = this;
-    const scene = performer.pose(time - this.began);
+    const scene = performer.pose(time - this.began, this.hands?.(time));
     performer.draw(paper, scene);
     stage.store(0, paper.canvas);
     stage.show(0);

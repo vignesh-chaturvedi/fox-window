@@ -1,16 +1,20 @@
-/** Best first. The clips have no sound, so no sound format is named. */
+/** Best first: the picture, and the sound that goes with it. */
 const FORMATS = [
-  'video/mp4;codecs=avc1.64002A',
-  'video/mp4;codecs=avc1.4D402A',
-  'video/mp4;codecs=avc1.42E02A',
-  'video/mp4',
-  'video/webm;codecs=vp9',
-  'video/webm',
-];
+  ['video/mp4;codecs=avc1.64002A', 'mp4a.40.2'],
+  ['video/mp4;codecs=avc1.4D402A', 'mp4a.40.2'],
+  ['video/mp4;codecs=avc1.42E02A', 'mp4a.40.2'],
+  ['video/mp4;codecs=avc1.42E02A', 'opus'],
+  ['video/mp4', ''],
+  ['video/webm;codecs=vp9', 'opus'],
+  ['video/webm', ''],
+] as const;
 const RATE = 30;
 const BITS_PER_SECOND = 12_000_000;
 
-const format = () => (typeof MediaRecorder === 'undefined' ? undefined : FORMATS.find((type) => MediaRecorder.isTypeSupported(type)));
+const format = (hasSound = false) =>
+  typeof MediaRecorder === 'undefined'
+    ? undefined
+    : FORMATS.map(([picture, sound]) => (hasSound && sound ? `${picture},${sound}` : picture)).find((type) => MediaRecorder.isTypeSupported(type));
 
 /** Can this browser record the canvas at all? */
 export const canRecord = () => format() !== undefined && 'captureStream' in HTMLCanvasElement.prototype;
@@ -24,16 +28,18 @@ export const fileName = (type: string, now = new Date()) => {
   return `fox-window-${day}-${two(now.getHours())}${two(now.getMinutes())}.${ending}`;
 };
 
-/** Records what is drawn on a canvas, and nothing else on the page. */
+/** Records what is drawn on a canvas and what the strings play, and nothing else. */
 export class Recording {
   readonly began = performance.now();
   private readonly recorder: MediaRecorder;
   private readonly parts: Blob[] = [];
   private readonly done: Promise<void>;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, sound: MediaStream | null = null) {
     const stream = canvas.captureStream(RATE);
-    this.recorder = new MediaRecorder(stream, { mimeType: format()!, videoBitsPerSecond: BITS_PER_SECOND });
+    // The recording ends its own tracks. Those of the strings must go on.
+    for (const track of sound?.getAudioTracks() ?? []) stream.addTrack(track.clone());
+    this.recorder = new MediaRecorder(stream, { mimeType: format(sound !== null)!, videoBitsPerSecond: BITS_PER_SECOND, audioBitsPerSecond: 192_000 });
     this.recorder.addEventListener('dataavailable', ({ data }) => {
       if (data.size) this.parts.push(data);
     });

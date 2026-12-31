@@ -8,16 +8,34 @@ const HINTS = {
   again: 'Bring your hands together and open them again for the next one.',
   full: 'Stretch past both edges to fill the whole picture.',
   release: 'Lower your hands if you like. Touch them together to go back.',
+  invite: 'Now try music: pinch thumb and middle finger, both hands, and pull a string out.',
+  second: 'Pinch with thumb and middle finger of the other hand too.',
+  keep: 'Longer is lower, shorter is higher. Let go, and it stays.',
+  flick: 'Flick it with a fingertip.',
+  change: 'Pinch one end to move it. Push both ends together to throw it away.',
+  meet: 'To open a window, let your fingertips meet first.',
 } as const;
+type Hint = keyof typeof HINTS;
 
 /** Seconds something must be missing before a hint helps more than it annoys. */
 const PATIENCE = 2;
 const DARK = 9;
 const SHOW = 5;
 
+/** What the hands have to do with strings. */
+export interface StringNews {
+  /** Hands that pinch right now. */
+  pinching: number;
+  /** Strings in the air, how many were ever pulled out, and how often one was plucked. */
+  up: number;
+  made: number;
+  plucked: number;
+}
+const NO_STRINGS: StringNews = { pinching: 0, up: 0, made: 0, plucked: 0 };
+
 /**
- * Says what to do next, and only when the person seems stuck. The three lessons
- * after the first window are given once each.
+ * Says what to do next, and only when the person seems stuck. Lessons are given
+ * once each.
  */
 export class Coach {
   private since = Number.NaN;
@@ -28,9 +46,10 @@ export class Coach {
   private lesson: { text: string; until: number } | null = null;
 
   /** `hands` is how many are in the picture. Returns what to say, or nothing. */
-  watch({ phase, event }: Pick<FrameView, 'phase' | 'event'>, hands: number, time: number): string | null {
+  watch({ phase, event, isRefused = false }: Pick<FrameView, 'phase' | 'event'> & Partial<Pick<FrameView, 'isRefused'>>, hands: number, time: number, strings = NO_STRINGS): string | null {
     const open = phase === 'open' || phase === 'full';
-    const state = open ? phase : hands >= 2 ? 'ready' : hands === 1 ? 'one' : 'none';
+    const playing = strings.up > 0 || strings.pinching > 0;
+    const state = open ? phase : isRefused ? 'refused' : playing ? `strings ${strings.pinching} ${Math.min(1, strings.up)}` : hands >= 2 ? 'ready' : hands === 1 ? 'one' : 'none';
     if (state !== this.state) {
       this.state = state;
       this.since = time;
@@ -45,8 +64,11 @@ export class Coach {
       if (phase === 'full') this.teach('release', time, waited > 1);
       else if (this.windows === 1) this.teach('again', time, time - this.opened > 3);
       else if (this.windows >= 3) this.teach('full', time, time - this.opened > 1.5);
-      return this.lesson && time < this.lesson.until ? this.lesson.text : null;
+      return this.said(time);
     }
+    if (playing || isRefused) return this.playing(strings, waited, isRefused, time);
+    if (this.windows >= 2 && !strings.made && !this.given.has('invite')) this.teach('invite', time, waited > 1);
+    if (this.lesson?.text === HINTS.invite && time < this.lesson.until) return this.lesson.text;
     this.lesson = null;
     if (waited < PATIENCE) return null;
     if (state === 'ready') return HINTS.stretch;
@@ -56,7 +78,21 @@ export class Coach {
     return waited > DARK ? HINTS.light : HINTS.start;
   }
 
-  private teach(name: keyof typeof HINTS, time: number, now: boolean) {
+  /** Strings are taught one step at a time, each when it is about to be needed. */
+  private playing({ pinching, up, made, plucked }: StringNews, waited: number, isRefused: boolean, time: number) {
+    if (isRefused) return waited > 1.2 ? HINTS.meet : null;
+    if (pinching === 1 && !up) return waited > 1 ? HINTS.second : null;
+    if (pinching === 2 && !made) this.teach('keep', time, waited > 0.6);
+    else if (!pinching && made && !plucked) return waited > 0.8 ? HINTS.flick : null;
+    else if (!pinching && made >= 2 && plucked >= 6) this.teach('change', time, waited > 1);
+    return this.said(time);
+  }
+
+  private said(time: number) {
+    return this.lesson && time < this.lesson.until ? this.lesson.text : null;
+  }
+
+  private teach(name: Hint, time: number, now: boolean) {
     if (!now || this.given.has(name)) return;
     this.given.add(name);
     this.lesson = { text: HINTS[name], until: time + SHOW };
