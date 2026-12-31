@@ -40,7 +40,7 @@ const drawHand = (ink: Ink, at: readonly Point[], marks: Marks, open: boolean) =
     ink.dot(p, holds ? 13 : 9.5, holds ? ACCENT : WHITE, holds ? 2.6 : 2, { rim: 1.4 });
     ink.dot(p, holds ? 4.2 : 3.4, WHITE, 0, { rim: 1.4 });
     // On an open window, numbers would run into its edge.
-    if (marks === 'all' && !(holds && open)) ink.text({ x: p.x + 19 * ink.unit, y: p.y - ink.lineHeight / 2 }, String(tip).padStart(2, '0'), SOFT);
+    if (marks === 'all' && ink.isRoomy && !(holds && open)) ink.text({ x: p.x + 19 * ink.unit, y: p.y - ink.lineHeight / 2 }, String(tip).padStart(2, '0'), SOFT);
   }
 };
 

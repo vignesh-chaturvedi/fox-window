@@ -12,6 +12,13 @@ export const COMMON = commonSource;
 /** Camera pictures that can be on the graphics chip at the same time. */
 export type Slot = 0 | 1 | 2;
 
+/** An effect that has been built, and the last picture it has seen. */
+interface Made {
+  effect: Effect;
+  program: Program;
+  learnt: number;
+}
+
 /** Draws the camera picture and the window on one canvas. */
 export class Stage {
   readonly gl: GL;
@@ -39,12 +46,11 @@ export class Stage {
   marks: Marks = 'all';
   /** Write the effect's name on the window? */
   named = true;
-  private readonly made = new Map<string, { effect: Effect; program: Program }>();
+  private readonly made = new Map<string, Made>();
   /** Pixels across the camera picture. */
   private pictureWidth = 1920;
   private pulse = 0;
   private last = 0;
-  private learnt = 0;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', {
@@ -161,7 +167,7 @@ export class Stage {
     if (!entry) {
       const effect = kind.create(this.gl, this);
       const spill = effect.shader.includes('vec4 spill(') ? '' : 'vec4 spill(vec2 at) { return vec4(0); }';
-      entry = { effect, program: new Program(this.gl, `${COMMON}\n${windowSource}\n${effect.shader}\n${spill}`) };
+      entry = { effect, learnt: 0, program: new Program(this.gl, `${COMMON}\n${windowSource}\n${effect.shader}\n${spill}`) };
       this.made.set(kind.id, entry);
     }
     return entry;
@@ -179,25 +185,32 @@ export class Stage {
 
   /** Lets an effect that is about to come on get ready. */
   warm(kind: EffectKind, frame: EffectFrame) {
-    const { effect } = this.effect(kind);
+    const entry = this.effect(kind);
     if (!this.isReady(kind)) return;
     this.gl.disable(this.gl.BLEND);
-    effect.learn?.(frame);
-    effect.prepare?.(frame);
+    this.teach(entry, frame);
+    entry.effect.prepare?.(frame);
+  }
+
+  /** Shows every picture to an effect once, also when it comes on after the picture did. */
+  private teach(entry: Made, frame: EffectFrame) {
+    if (entry.learnt === this.picture) return;
+    entry.learnt = this.picture;
+    entry.effect.learn?.(frame);
   }
 
   render(kind: EffectKind, frame: EffectFrame) {
     const { gl, canvas } = this;
     const { view, time } = frame;
-    const { effect, program } = this.effect(kind);
+    const entry = this.effect(kind);
+    const { effect, program } = entry;
 
     if (view.event === 'opened') this.flash();
     this.pulse *= Math.exp(-(time - this.last) / 0.06);
     this.last = time;
 
     gl.disable(gl.BLEND);
-    if (this.learnt !== this.picture) effect.learn?.(frame);
-    this.learnt = this.picture;
+    this.teach(entry, frame);
     if (view.openness > 0) effect.prepare?.(frame);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

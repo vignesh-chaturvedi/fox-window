@@ -101,6 +101,26 @@ test('the keyboard reaches everything', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeHidden();
 });
 
+/** How bright the middle of the drawing is, from 0 to 255. */
+const brightness = async (page: Page) => {
+  const shot = (await page.locator('#stage').screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))]));
+    const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
+    const { width: w, height: h } = picture;
+    ctx.drawImage(picture, w * 0.45, h * 0.35, w * 0.1, h * 0.15, 0, 0, 1, 1);
+    return ctx.getImageData(0, 0, 1, 1).data[1]!;
+  }, shot);
+};
+
+test('an effect that is picked while the demo is paused has something to show', async ({ page }) => {
+  await page.goto('/?effect=rain');
+  await phase(page, 'open');
+  await page.getByRole('button', { name: 'Pause the demo' }).click();
+  await effect(page, 'The past').click();
+  await expect.poll(() => brightness(page)).toBeGreaterThan(60);
+});
+
 test('every effect draws its own picture', async ({ page }) => {
   test.skip(Boolean(process.env.CI), 'Needs a graphics chip');
   await page.goto('/');

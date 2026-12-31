@@ -95,7 +95,7 @@ export const scan: EffectKind = {
             ink.line(from(1.25), from(1.75), 1.8, MARK, { side: 'within' });
           }
         }
-        if (line.busy) return;
+        if (line.busy || !ink.isRoomy) return;
         // Numbers that change sixty times a second cannot be read.
         if (time - wrote > 0.12) {
           wrote = time;

@@ -30,6 +30,8 @@ export class DemoSource implements Source {
   serve(needs: EffectKind['needs']) {
     this.wantsPerson = needs.includes('person');
     if (!this.wantsPerson) this.stage.setPerson(null);
+    // An effect that is picked while the demo is paused needs a picture too.
+    this.last = 0;
   }
 
   watch() {}

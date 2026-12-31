@@ -113,6 +113,10 @@ export class Ink {
   private view: readonly number[] = [0, 0, 1, 1];
   /** Real pixels per pixel of a full-HD drawing. */
   unit = 1;
+  /** Is the drawing large enough for small print? On a phone held upright it often is not. */
+  get isRoomy() {
+    return this.unit > 0.55;
+  }
 
   constructor(private readonly gl: GL) {
     this.program = new Program(gl, FRAGMENT, VERTEX);

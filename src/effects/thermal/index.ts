@@ -55,7 +55,7 @@ export const thermal: EffectKind = {
       },
       write(ink: Ink, { tracking, view, time }: EffectFrame) {
         const { unit, lineHeight } = ink;
-        if (bar && view.openness > 0.9) {
+        if (bar && ink.isRoomy && view.openness > 0.9) {
           for (const [end, words, side] of [[bar[0], HOTTEST, -1], [bar[1], COLDEST, 1]] as const) {
             const text = `${words}°`;
             const at = ink.toPixels(end);
@@ -71,6 +71,7 @@ export const thermal: EffectKind = {
           ink.line(from(8), from(22), 2, WHITE, { rim: 1.2, side: 'within' });
         }
         ink.dot(at, 2.2, WHITE, 0, { rim: 1.2, side: 'within' });
+        if (!ink.isRoomy) return;
         const degrees = (36.4 + 0.15 * Math.sin(time * 0.7) + 0.06 * Math.sin(time * 2.3)).toFixed(1);
         ink.tag({ x: at.x + 20 * unit, y: at.y - lineHeight - 16 * unit }, `${degrees}°`, WHITE, 'within');
       },
