@@ -1,7 +1,8 @@
 import type { Effect, EffectFrame, EffectKind } from '../effects/effect';
 import commonSource from './common.glsl?raw';
 import { makeTexture, Program, type GL } from './gl';
-import { drawHud, type Marks } from './hud';
+import type { Point } from '../gesture/geometry';
+import { Hud, type Marks } from './hud';
 import { Ink } from './ink';
 import windowSource from './window.glsl?raw';
 
@@ -21,9 +22,10 @@ export class Stage {
   hasPerson = false;
   /** Random numbers for `noise` in common.glsl. */
   private readonly noise: WebGLTexture;
-  private personOf = 0;
   /** Goes up by one with every new picture on show. */
   picture = 0;
+  /** Goes up when pictures start to come from somewhere else, so that what was learnt no longer holds. */
+  scene = 0;
   aspect = 16 / 9;
   mirror = true;
   /** The part of the picture on show: x, y, width and height in picture space. */
@@ -32,6 +34,7 @@ export class Stage {
   private readonly slots: [WebGLTexture, WebGLTexture, WebGLTexture];
   private shown: Slot = 0;
   private readonly ink: Ink;
+  private readonly hud = new Hud();
   /** Which points and lines to draw over the picture. */
   marks: Marks = 'all';
   /** Write the effect's name on the window? */
@@ -85,19 +88,10 @@ export class Stage {
     this.picture++;
   }
 
-  /** Does the outline of the person belong to this very picture? */
-  get personIsFresh() {
-    return this.hasPerson && this.personOf === this.picture;
-  }
-
-  /**
-   * Takes the outline of the person: a picture, or one byte per pixel. Say so if
-   * it belongs to an older picture than the one on show.
-   */
-  setPerson(mask: TexImageSource | { data: Uint8Array; width: number; height: number } | null, isLate = false) {
+  /** Takes the outline of the person: a picture, or one byte per pixel. */
+  setPerson(mask: TexImageSource | { data: Uint8Array; width: number; height: number } | null) {
     const { gl } = this;
     this.hasPerson = mask !== null;
-    this.personOf = isLate ? -1 : this.picture;
     if (!mask) return;
     gl.bindTexture(gl.TEXTURE_2D, this.person);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -126,6 +120,29 @@ export class Stage {
   /** Size of one drawn pixel in picture space. */
   get pixel() {
     return this.view[3] / this.canvas.height;
+  }
+
+  /**
+   * From here on, only draw what lies under the window, since the rest is never
+   * seen. `screen` is for targets shaped like the canvas, `camera` for those that
+   * use the camera picture's own texture coordinates.
+   */
+  clip(corners: readonly Point[], { width, height }: { width: number; height: number }, space: 'screen' | 'camera', margin = 2) {
+    const { gl, aspect, mirror } = this;
+    const [vx, vy, vw, vh] = this.view;
+    const xs = corners.map(({ x }) => (space === 'screen' ? (x - vx) / vw : mirror ? 1 - x / aspect : x / aspect) * width);
+    const ys = corners.map(({ y }) => (space === 'screen' ? 1 - (y - vy) / vh : y) * height);
+    const range = (list: number[], most: number) => {
+      const from = Math.min(most, Math.max(0, Math.floor(Math.min(...list) - margin)));
+      return [from, Math.max(0, Math.min(most, Math.ceil(Math.max(...list) + margin)) - from)] as const;
+    };
+    const [[left, across], [bottom, up]] = [range(xs, width), range(ys, height)];
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(left, bottom, across, up);
+  }
+
+  unclip() {
+    this.gl.disable(this.gl.SCISSOR_TEST);
   }
 
   /** What every shader can ask for. */
@@ -200,7 +217,8 @@ export class Stage {
     }
     program.fill(this.view);
     this.ink.begin(canvas.width, canvas.height, this.view);
+    if (view.openness > 0) effect.write?.(this.ink, frame);
     const marks = effect.hasHands && view.fullness > 0.5 ? 'none' : this.marks;
-    drawHud(this.ink, { view, marks, label: this.named ? kind.name.toUpperCase() : '' });
+    this.hud.draw(this.ink, { view, marks, label: this.named ? kind.name.toUpperCase() : '' });
   }
 }

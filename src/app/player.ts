@@ -120,6 +120,7 @@ export class Player {
     this.gesture.reset();
     this.moment = NOTHING;
     this.stage.setPerson(null);
+    this.stage.scene++;
     this.source = make(this.stage, (moment) => {
       this.moment = moment;
       this.gesture.update(moment.hands, moment.time);

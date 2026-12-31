@@ -41,7 +41,7 @@ export class LiveSource implements Source {
     this.mirror = facesYou;
     trackers.onSeen = (seen) => this.seen(seen);
     trackers.onBody = (body) => (this.body = toBody(body, this.aspect, this.mirror));
-    trackers.onLate = (late) => this.learn(late, true);
+    trackers.onLate = (late) => this.learn(late);
     this.unhook = eachPicture(video, () => void this.look());
   }
 
@@ -89,9 +89,9 @@ export class LiveSource implements Source {
   }
 
   /** A tracker that skipped a picture leaves its last answer in place. */
-  private learn({ face, person }: Pick<Seen, 'face' | 'person'>, isLate = false) {
+  private learn({ face, person }: Pick<Seen, 'face' | 'person'>) {
     if (face !== undefined) this.face = toFace(face, this.aspect, this.mirror);
-    if (person) this.stage.setPerson(person, isLate);
+    if (person) this.stage.setPerson(person);
   }
 
   private seen(seen: Seen) {

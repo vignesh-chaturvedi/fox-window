@@ -1,4 +1,5 @@
 import type { GL, UniformValue } from '../render/gl';
+import type { Ink } from '../render/ink';
 import type { Stage } from '../render/stage';
 import type { FrameView } from '../gesture/frame-tracker';
 import type { Tracking } from '../tracking/types';
@@ -26,6 +27,8 @@ export interface Effect {
   learn?(frame: EffectFrame): void;
   /** Extra drawing before the window itself, if the effect needs any. */
   prepare?(frame: EffectFrame): void;
+  /** Sharp lines, dots and words on top of the picture. Use `within` to keep them in the window. */
+  write?(ink: Ink, frame: EffectFrame): void;
   uniforms?(frame: EffectFrame): Record<string, UniformValue | undefined>;
   textures?(frame: EffectFrame): Record<string, TextureBinding>;
 }

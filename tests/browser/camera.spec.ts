@@ -12,7 +12,7 @@ test.use({
 // Browsers scale such pictures on their way to the screen, but not on their way
 // to the trackers. Everything was then drawn in the wrong place.
 test('a camera with more pixels than asked for works just as well', async ({ page }) => {
-  await page.goto('/?effect=indigo');
+  await page.goto('/?effect=past');
   await page.getByRole('button', { name: 'Use my camera' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'live');
   await expect(page.locator('html')).toHaveAttribute('data-phase', 'open');

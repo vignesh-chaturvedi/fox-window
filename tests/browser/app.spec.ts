@@ -21,14 +21,14 @@ const effect = (page: Page, name: string) => page.getByRole('group', { name: 'Wh
 const picked = (page: Page, name: string) => expect(effect(page, name)).toHaveAttribute('aria-pressed', 'true');
 
 test('the performer opens the window, and brings a new effect each time', async ({ page }) => {
-  await page.goto('/?effect=rain');
+  await page.goto('/?effect=past');
   await phase(page, 'open');
+  await picked(page, 'The past');
   await picked(page, 'Code rain');
-  await picked(page, 'Indigo');
 });
 
 test('real hands in front of the camera open the window', async ({ page }) => {
-  await page.goto('/?effect=indigo');
+  await page.goto('/?effect=past');
   await page.getByRole('button', { name: 'Use my camera' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'live');
   await phase(page, 'open');
@@ -41,7 +41,7 @@ test('real hands in front of the camera open the window', async ({ page }) => {
 });
 
 test('a photo comes out in full size', async ({ page }) => {
-  await page.goto('/?effect=indigo');
+  await page.goto('/?effect=past');
   await phase(page, 'open');
   await page.getByRole('button', { name: 'Photo' }).click();
   const dialog = page.getByRole('dialog', { name: 'Your photo' });
@@ -53,7 +53,7 @@ test('a photo comes out in full size', async ({ page }) => {
 });
 
 test('a photo can be taken while the demo is paused', async ({ page }) => {
-  await page.goto('/?effect=indigo');
+  await page.goto('/?effect=past');
   await phase(page, 'open');
   await page.getByRole('button', { name: 'Pause the demo' }).click();
   await page.getByRole('button', { name: 'Photo' }).click();
@@ -63,7 +63,7 @@ test('a photo can be taken while the demo is paused', async ({ page }) => {
 });
 
 test('a clip can be recorded and saved', async ({ page }) => {
-  await page.goto('/?effect=indigo');
+  await page.goto('/?effect=past');
   await page.keyboard.press('r');
   const stop = page.getByRole('button', { name: 'Stop recording' });
   await expect(stop).toBeVisible();
@@ -81,18 +81,18 @@ test('a blocked camera is explained, and can be tried again', async ({ page }) =
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('No', 'NotAllowedError'));
   });
-  await page.goto('/?effect=indigo');
+  await page.goto('/?effect=past');
   await page.getByRole('button', { name: 'Use my camera' }).click();
   await expect(page.getByRole('alert')).toContainText('The camera is blocked');
   await expect(page.getByRole('button', { name: 'Use my camera' })).toBeEnabled();
 });
 
 test('the keyboard reaches everything', async ({ page }) => {
-  await page.goto('/?effect=indigo');
-  await page.keyboard.press('9');
-  await picked(page, 'Code rain');
+  await page.goto('/?effect=rain');
+  await page.keyboard.press('0');
+  await picked(page, 'The past');
   await page.keyboard.press(' ');
-  await picked(page, 'Indigo');
+  await picked(page, 'Code rain');
   for (const button of await page.getByRole('button').all()) await expect(button).toHaveAccessibleName(/\w/);
   await page.getByRole('button', { name: 'Settings' }).focus();
   await page.keyboard.press('Enter');

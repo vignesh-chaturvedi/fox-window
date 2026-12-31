@@ -1,5 +1,6 @@
 import { FACE_POINTS, FACE_TRIANGLES, FACE_UV } from '../../face/reference-face';
-import { makeTexture, Program, Target, type GL } from '../../render/gl';
+import { CUT_OUT, Cutout } from '../../render/cutout';
+import { makeTexture, Program, SmoothTarget, type GL } from '../../render/gl';
 import type { Stage } from '../../render/stage';
 import { HALF_VIEW, type Face } from '../../tracking/types';
 import type { Effect, EffectFrame, EffectKind } from '../effect';
@@ -16,12 +17,10 @@ uniform vec4 uView;
 out vec3 vNormal;
 out vec2 vUv;
 out float vPart;
-out float vLight;
 void main() {
   vNormal = aNormal;
   vUv = aPaint.xy;
   vPart = aPaint.z;
-  vLight = 0.55;
   vec2 p = (aAt.xy - uView.xy) / uView.zw;
   gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, aAt.z, 1.0);
 }`;
@@ -116,9 +115,8 @@ export const kitsune: EffectKind = {
     const indices = buildIndices(mask.count);
     const vertices = new Float32Array((mask.count + 2 * (EAR_ACROSS + 1) * (EAR_UP + 1)) * STRIDE);
     const program = new Program(gl, costumeSource, VERTEX);
-    const target = new Target(gl, gl.RGBA8);
-    const depth = gl.createRenderbuffer()!;
-    let depthSize = '';
+    const target = new SmoothTarget(gl, gl.RGBA8, true);
+    const cutout = new Cutout(gl, stage);
     const springs = [new Spring(), new Spring()];
 
     const paint = makeTexture(gl);
@@ -127,6 +125,8 @@ export const kitsune: EffectKind = {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    const sharper = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (sharper) gl.texParameteri(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 4);
 
     const array = gl.createVertexArray();
     const buffer = gl.createBuffer();
@@ -190,21 +190,16 @@ export const kitsune: EffectKind = {
     let head: { x: number; y: number; tall: number } | null = null;
 
     return {
-      shader: shrineSource,
+      shader: `${CUT_OUT}\n${shrineSource}`,
       prepare({ tracking: { face }, time }: EffectFrame) {
+        cutout.update();
         target.size(stage.canvas.width, stage.canvas.height).bind();
-        const wanted = `${target.width}x${target.height}`;
-        if (depthSize !== wanted) {
-          depthSize = wanted;
-          gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
-          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, target.width, target.height);
-          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
-        }
         gl.clearColor(0, 0, 0, 0);
+        gl.clearDepth(1);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         flames = [];
         head = null;
-        if (!face) return;
+        if (!face) return target.resolve();
 
         dress(face, time);
         gl.enable(gl.DEPTH_TEST);
@@ -218,23 +213,25 @@ export const kitsune: EffectKind = {
         gl.bindVertexArray(null);
         gl.disable(gl.BLEND);
         gl.disable(gl.DEPTH_TEST);
+        target.resolve();
 
         const middle = place(face.matrix, [0, 1, 0]);
         head = { x: middle.x, y: middle.y, tall: 17.7 * middle.k };
         for (let i = 0; i < FLAMES; i++) {
           const a = (i / FLAMES) * Math.PI * 2 + time * 0.5;
-          const p = place(face.matrix, [15.5 * Math.cos(a), 4.5 + 7 * Math.sin(i * 2.4 + time * 0.7), 12 * Math.sin(a) - 2]);
+          // Their path is tilted: high behind the head, low in front, so they never hide the face.
+          const p = place(face.matrix, [15.5 * Math.cos(a), 4 + 4 * Math.sin(i * 2.4 + time * 0.7) - 15 * Math.max(0, Math.sin(a)), 12 * Math.sin(a) - 2]);
           flames.push(p.x, p.y, 1.55 * p.k * (0.85 + 0.25 * Math.sin(i * 3 + time * 2)), Math.sin(a) > 0 ? 1 : -1);
         }
       },
       uniforms: () => ({
+        ...cutout.uniforms(),
         uCostumeView: stage.view,
         uHead: head ? [head.x, head.y] : [stage.aspect / 2, 0.45],
         uTall: head?.tall ?? 0.35,
         uFlame: flames.length ? flames : NO_FLAMES,
-        uHasPerson: stage.hasPerson ? 1 : 0,
       }),
-      textures: () => ({ uCostume: [target.texture], uPerson: [stage.person] }),
+      textures: () => ({ ...cutout.textures(), uCostume: [target.texture] }),
     };
   },
 };

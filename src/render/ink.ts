@@ -4,15 +4,17 @@ import { makeTexture, Program, type GL } from './gl';
 /** Red, green, blue and cover, from 0 to 1. */
 export type Colour = readonly [number, number, number, number];
 
+const NIGHT: Colour = [0.043, 0.051, 0.102, 0.9];
+
 const LINE = 0;
 const CIRCLE = 1;
 const SQUARE = 2;
 const LETTER = 3;
 
 const FLOATS = 16;
-const MOST = 1200;
-const FIRST = 32;
-const LAST = 126;
+const MOST = 4600;
+/** Letters that can be written: all of ASCII, and the sign for degrees. */
+const LETTERS = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('') + '°';
 const COLUMNS = 16;
 
 const VERTEX = `#version 300 es
@@ -80,16 +82,19 @@ void main() {
     cover = clamp(0.5 - d, 0.0, 1.0);
     rim = clamp(0.5 - d + vCase.x, 0.0, 1.0) * vCase.y;
   }
-  float seen = vShape.w == 1.0 ? mix(1.0, outside(vAt), uOpen) : 1.0;
+  float seen = vShape.w == 0.0 ? 1.0 : vShape.w == 1.0 ? mix(1.0, outside(vAt), uOpen) : 1.0 - outside(vAt);
   float a = vColour.a * cover;
   oColour = vec4(vColour.rgb * a, a + (1.0 - a) * rim * vColour.a) * seen;
 }`;
 
+/** Which side of the window's edge to draw on. */
+export type Side = 'anywhere' | 'outside' | 'within';
+const SIDES: Record<Side, number> = { anywhere: 0, outside: 1, within: 2 };
+
 interface Style {
   /** Dark rim around the shape, in pixels, so it shows on any background. */
   rim?: number;
-  /** Hide the part that is inside the window. */
-  outside?: boolean;
+  side?: Side;
 }
 
 /** Sharp lines, dots, squares and letters, measured in real pixels. */
@@ -102,8 +107,9 @@ export class Ink {
   private cell = { width: 0, height: 0 };
   private drawnFor = 0;
   private count = 0;
-  private width = 1;
-  private height = 1;
+  /** Size of the drawing, in pixels. */
+  width = 1;
+  height = 1;
   private view: readonly number[] = [0, 0, 1, 1];
   /** Real pixels per pixel of a full-HD drawing. */
   unit = 1;
@@ -142,35 +148,43 @@ export class Ink {
     return { x: ((x - vx) / vw) * this.width, y: ((y - vy) / vh) * this.height };
   }
 
-  line(a: Point, b: Point, width: number, colour: Colour, { rim = 0, outside = false }: Style = {}) {
-    const { unit } = this;
-    this.put([a.x, a.y, b.x, b.y, LINE, (width * unit) / 2, 0, Number(outside), ...colour, rim * unit, 0.55, 0, 0]);
+  line(a: Point, b: Point, width: number, colour: Colour, { rim = 0, side = 'anywhere' }: Style = {}) {
+    this.put(a.x, a.y, b.x, b.y, LINE, (width * this.unit) / 2, 0, SIDES[side], colour, rim * this.unit, 0.55);
   }
 
   /** A dot, or a ring when it has a stroke. */
-  dot(at: Point, radius: number, colour: Colour, stroke = 0, { rim = 0, outside = false }: Style = {}) {
-    const { unit } = this;
-    this.put([at.x, at.y, at.x, at.y, CIRCLE, radius * unit, stroke * unit, Number(outside), ...colour, rim * unit, 0.55, 0, 0]);
+  dot(at: Point, radius: number, colour: Colour, stroke = 0, { rim = 0, side = 'anywhere' }: Style = {}) {
+    this.put(at.x, at.y, at.x, at.y, CIRCLE, radius * this.unit, stroke * this.unit, SIDES[side], colour, rim * this.unit, 0.55);
   }
 
-  square(at: Point, half: number, colour: Colour, stroke = 0, { rim = 0, outside = false }: Style = {}) {
-    const { unit } = this;
-    this.put([at.x, at.y, at.x, at.y, SQUARE, half * unit, stroke * unit, Number(outside), ...colour, rim * unit, 0.55, 0, 0]);
+  square(at: Point, half: number, colour: Colour, stroke = 0, { rim = 0, side = 'anywhere' }: Style = {}) {
+    this.put(at.x, at.y, at.x, at.y, SQUARE, half * this.unit, stroke * this.unit, SIDES[side], colour, rim * this.unit, 0.55);
   }
 
   /** Writes from this spot to the right. Letters land on whole pixels. */
-  text(at: Point, words: string, colour: Colour) {
+  text(at: Point, words: string, colour: Colour, side: Side = 'anywhere') {
     const { width, height } = this.cell;
     let x = Math.round(at.x);
     const y = Math.round(at.y);
     for (const letter of words) {
-      const code = letter.charCodeAt(0);
-      if (code > FIRST && code <= LAST) {
-        const which = code - FIRST;
-        this.put([x, y, width, height, LETTER, 0, 0, 0, ...colour, (which % COLUMNS) * width, Math.floor(which / COLUMNS) * height, 0, 0]);
+      const which = LETTERS.indexOf(letter);
+      if (which > 0) {
+        this.put(x, y, width, height, LETTER, 0, 0, SIDES[side], colour, (which % COLUMNS) * width, Math.floor(which / COLUMNS) * height);
       }
       x += width;
     }
+  }
+
+  /** The same on a dark label with round ends. The spot is its upper left corner. */
+  tag(at: Point, words: string, colour: Colour, side: Side = 'anywhere') {
+    const { width, height } = this.tagSize(words);
+    const y = at.y + height / 2;
+    this.line({ x: at.x + height / 2, y }, { x: at.x + width - height / 2, y }, height / this.unit, NIGHT, { side });
+    this.text({ x: at.x + 8 * this.unit, y: at.y + 3 * this.unit }, words, colour, side);
+  }
+
+  tagSize(words: string) {
+    return { width: this.measure(words) + 16 * this.unit, height: this.lineHeight + 6 * this.unit };
   }
 
   /** How wide these words are, in pixels. */
@@ -198,9 +212,25 @@ export class Ink {
     this.count = 0;
   }
 
-  private put(values: readonly number[]) {
+  /** One shape. Written out by hand, since thousands of these are made per frame. */
+  private put(x0: number, y0: number, x1: number, y1: number, kind: number, size: number, stroke: number, side: number, colour: Colour, rim: number, dark: number) {
     if (this.count >= MOST) return;
-    this.data.set(values, this.count++ * FLOATS);
+    const { data } = this;
+    let at = this.count++ * FLOATS;
+    data[at++] = x0;
+    data[at++] = y0;
+    data[at++] = x1;
+    data[at++] = y1;
+    data[at++] = kind;
+    data[at++] = size;
+    data[at++] = stroke;
+    data[at++] = side;
+    data[at++] = colour[0];
+    data[at++] = colour[1];
+    data[at++] = colour[2];
+    data[at++] = colour[3];
+    data[at++] = rim;
+    data[at] = dark;
   }
 
   private drawLetters(size: number) {
@@ -212,15 +242,14 @@ export class Ink {
     ctx.font = font;
     this.cell = { width: Math.ceil(ctx.measureText('0').width), height: Math.ceil(size * 1.35) };
     sheet.width = this.cell.width * COLUMNS;
-    sheet.height = this.cell.height * Math.ceil((LAST - FIRST + 1) / COLUMNS);
+    sheet.height = this.cell.height * Math.ceil(LETTERS.length / COLUMNS);
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, sheet.width, sheet.height);
     ctx.fillStyle = '#fff';
     ctx.font = font;
     ctx.textBaseline = 'alphabetic';
-    for (let code = FIRST; code <= LAST; code++) {
-      const which = code - FIRST;
-      ctx.fillText(String.fromCharCode(code), (which % COLUMNS) * this.cell.width, Math.floor(which / COLUMNS) * this.cell.height + Math.round(size * 1.02));
+    for (const [which, letter] of [...LETTERS].entries()) {
+      ctx.fillText(letter, (which % COLUMNS) * this.cell.width, Math.floor(which / COLUMNS) * this.cell.height + Math.round(size * 1.02));
     }
     gl.bindTexture(gl.TEXTURE_2D, this.letters);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, sheet);

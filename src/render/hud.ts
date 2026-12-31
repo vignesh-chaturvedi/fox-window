@@ -1,4 +1,4 @@
-import { mix, type Point } from '../gesture/geometry';
+import { contains, mix, type Point } from '../gesture/geometry';
 import type { FrameView } from '../gesture/frame-tracker';
 import { HAND } from '../gesture/hand';
 import type { Colour, Ink } from './ink';
@@ -9,7 +9,6 @@ export type Marks = 'all' | 'tips' | 'none';
 const WHITE: Colour = [1, 1, 1, 1];
 const SOFT: Colour = [1, 1, 1, 0.82];
 const ACCENT: Colour = [0.42, 0.5, 1, 1];
-const NIGHT: Colour = [0.043, 0.051, 0.102, 0.9];
 
 /** Pairs of joints with a bone between them. */
 const BONES: readonly (readonly [number, number])[] = [
@@ -25,12 +24,12 @@ const TIPS = new Set<number>([HAND.thumbTip, HAND.indexTip, HAND.middleTip, HAND
 const HOLDS = new Set<number>([HAND.thumbTip, HAND.indexTip]);
 
 /** Every joint of the hand as a precise point, joined by thin lines. */
-const drawHand = (ink: Ink, hand: readonly Point[], marks: Marks, outside: boolean) => {
-  const at = hand.map((p) => ink.toPixels(p));
+const drawHand = (ink: Ink, at: readonly Point[], marks: Marks, open: boolean) => {
+  const side = open ? 'outside' : 'anywhere';
   if (marks === 'all') {
-    for (const [a, b] of BONES) ink.line(at[a]!, at[b]!, 2, SOFT, { rim: 1.2, outside });
+    for (const [a, b] of BONES) ink.line(at[a]!, at[b]!, 2, SOFT, { rim: 1.2, side });
     at.forEach((p, i) => {
-      if (!TIPS.has(i)) ink.dot(p, 4.2, WHITE, 0, { rim: 1.6, outside });
+      if (!TIPS.has(i)) ink.dot(p, 4.2, WHITE, 0, { rim: 1.6, side });
     });
   }
   for (const tip of TIPS) {
@@ -40,12 +39,13 @@ const drawHand = (ink: Ink, hand: readonly Point[], marks: Marks, outside: boole
     // A ring with a dot in the middle says exactly where the point is.
     ink.dot(p, holds ? 13 : 9.5, holds ? ACCENT : WHITE, holds ? 2.6 : 2, { rim: 1.4 });
     ink.dot(p, holds ? 4.2 : 3.4, WHITE, 0, { rim: 1.4 });
-    if (marks === 'all') ink.text({ x: p.x + 19 * ink.unit, y: p.y - ink.lineHeight / 2 }, String(tip).padStart(2, '0'), SOFT);
+    // On an open window, numbers would run into its edge.
+    if (marks === 'all' && !(holds && open)) ink.text({ x: p.x + 19 * ink.unit, y: p.y - ink.lineHeight / 2 }, String(tip).padStart(2, '0'), SOFT);
   }
 };
 
 /** The window's edge: a clean line with a square handle on each corner. */
-const drawWindow = (ink: Ink, corners: readonly Point[], label: string) => {
+const drawEdge = (ink: Ink, corners: readonly Point[]) => {
   corners.forEach((a, i) => ink.line(a, corners[(i + 1) % 4]!, 3, WHITE, { rim: 1 }));
   corners.forEach((p, i) => {
     // Thicker for a short way along both sides, like the marks in a viewfinder.
@@ -54,14 +54,6 @@ const drawWindow = (ink: Ink, corners: readonly Point[], label: string) => {
       if (length > 4) ink.line(p, mix(p, next, Math.min(0.5, (34 * ink.unit) / length)), 6, WHITE);
     }
   });
-  if (!label) return;
-  // The name sits on the upper left corner, just outside.
-  const corner = corners.toSorted((a, b) => a.x + a.y * 1.4 - (b.x + b.y * 1.4))[0]!;
-  const width = ink.measure(label) + 14 * ink.unit;
-  const height = ink.lineHeight + 6 * ink.unit;
-  const at = { x: corner.x, y: corner.y - height - 12 * ink.unit };
-  ink.line({ x: at.x + height / 2, y: at.y + height / 2 }, { x: at.x + width - height / 2 + 2, y: at.y + height / 2 }, height / ink.unit, NIGHT);
-  ink.text({ x: at.x + 8 * ink.unit, y: at.y + 3 * ink.unit }, label, WHITE);
 };
 
 export interface HudFrame {
@@ -72,14 +64,40 @@ export interface HudFrame {
 }
 
 /** Everything that is drawn over the picture: points, lines and the frame. */
-export const drawHud = (ink: Ink, { view, marks, label }: HudFrame) => {
-  const corners = view.corners.map((p) => ink.toPixels(p));
-  const open = view.openness > 0;
-  if (marks !== 'none') {
-    for (const { points } of view.hands) drawHand(ink, points, marks, open && view.fullness < 1);
+export class Hud {
+  /** Which corner the name sits on. It stays there for as long as it can. */
+  private corner = 0;
+
+  draw(ink: Ink, { view, marks, label }: HudFrame) {
+    const corners = view.corners.map((p) => ink.toPixels(p));
+    const hands = marks === 'none' ? [] : view.hands.map(({ points }) => points.map((p) => ink.toPixels(p)));
+    const open = view.openness > 0;
+    for (const hand of hands) drawHand(ink, hand, marks, open && view.fullness < 1);
+    const { from, to, strength } = view.thread;
+    if (strength > 0 && !open) ink.line(ink.toPixels(from), ink.toPixels(to), 2.4, [1, 1, 1, strength], { rim: 1 });
+    if (open && view.fullness < 1) {
+      drawEdge(ink, corners);
+      if (label && view.openness > 0.9) this.write(ink, corners, label, marks === 'all' ? hands.flat() : []);
+    }
+    ink.flush(corners, open);
   }
-  const { from, to, strength } = view.thread;
-  if (strength > 0 && !open) ink.line(ink.toPixels(from), ink.toPixels(to), 2.4, [1, 1, 1, strength], { rim: 1 });
-  if (open && view.fullness < 1) drawWindow(ink, corners, view.openness > 0.9 ? label : '');
-  ink.flush(corners, open);
-};
+
+  /** The name goes just outside a corner, wherever no finger is in the way. */
+  private write(ink: Ink, corners: readonly Point[], label: string, busy: readonly Point[]) {
+    const { unit } = ink;
+    const { width, height } = ink.tagSize(label);
+    const gap = 12 * unit;
+    const places = ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([side, end]) => {
+      const lean = ({ x, y }: Point) => x * side + y * end * 1.4;
+      const { x, y } = corners.toSorted((a, b) => lean(b) - lean(a))[0]!;
+      return { x: side < 0 ? x : x - width, y: end < 0 ? y - height - gap : y + gap };
+    });
+    const room = 14 * unit;
+    const isFree = ({ x, y }: Point) =>
+      x > 0 && y > 0 && x + width < ink.width && y + height < ink.height &&
+      !busy.some((p) => p.x > x - room && p.x < x + width + room && p.y > y - room && p.y < y + height + room) &&
+      ![[x, y], [x + width, y], [x, y + height], [x + width, y + height]].some(([px, py]) => contains(corners, { x: px!, y: py! }));
+    if (!isFree(places[this.corner]!)) this.corner = Math.max(0, places.findIndex(isFree));
+    ink.tag(places[this.corner]!, label, WHITE);
+  }
+}

@@ -1,7 +1,6 @@
-import { FACE_UV } from '../../face/reference-face';
+import { flatFace, type Spot } from '../../face/flat';
 
-const SIZE = 1024;
-type Spot = [x: number, y: number];
+const SIZE = 2048;
 
 const RED = '#c4182c';
 const GOLD = '#c99a3f';
@@ -19,8 +18,7 @@ const EYE_RINGS = [
 export const paintMask = (): OffscreenCanvas => {
   const canvas = new OffscreenCanvas(SIZE, SIZE);
   const ctx = canvas.getContext('2d')!;
-  const at = (i: number): Spot => [FACE_UV[i * 2]! * SIZE, (1 - FACE_UV[i * 2 + 1]!) * SIZE];
-  const unit = Math.hypot(at(33)[0] - at(263)[0], at(33)[1] - at(263)[1]) / 10;
+  const { at, unit } = flatFace(SIZE);
   const from = (i: number, dx = 0, dy = 0): Spot => [at(i)[0] + dx * unit, at(i)[1] + dy * unit];
   /** The same point on the other half of the face. */
   const flip = ([x, y]: Spot, side: number): Spot => (side < 0 ? [x, y] : [SIZE - x, y]);

@@ -1,7 +1,8 @@
 import { makeTexture, Program, type GL } from './gl';
 import { COMMON, type Stage } from './stage';
 
-const HEIGHT = 360;
+/** Rows of pixels in every picture that is kept. */
+const HEIGHT = 810;
 
 /** GLSL for effects that look back. Needs the uniforms and texture below. */
 export const LOOK_BACK = `
@@ -9,13 +10,16 @@ uniform sampler2DArray uPast;
 uniform float uNewest;   // layer of the newest picture
 uniform float uKept;     // how many layers hold a picture
 
-// The picture from some steps ago. 0 is the newest one kept.
-vec3 ago(vec2 at, float steps) {
+// How bright the picture was some steps ago. 0 is the newest one kept.
+float ago(vec2 at, float steps) {
   float layer = mod(uNewest - min(steps, uKept - 1.0) + ${'LAYERS'}.0, ${'LAYERS'}.0);
-  return texture(uPast, vec3(toTexture(at), layer)).rgb;
+  return texture(uPast, vec3(toTexture(at), layer)).r;
 }`;
 
-/** Small copies of the last few seconds, one after the other. */
+/**
+ * The last few seconds, picture by picture. Only brightness is kept, a byte per
+ * pixel, so two seconds fit in less than 40 megabytes and are still sharp.
+ */
 export class History {
   readonly glsl: string;
   private readonly pictures: WebGLTexture;
@@ -24,18 +28,21 @@ export class History {
   private newest = -1;
   private kept = 0;
   private width = 0;
+  private scene = -1;
   private last = Number.NEGATIVE_INFINITY;
 
+  /** `film` is GLSL that turns a colour `c` into a brightness. */
   constructor(
     private readonly gl: GL,
     private readonly stage: Stage,
     private readonly layers: number,
     private readonly perSecond: number,
+    film = 'luma(c)',
   ) {
     this.glsl = LOOK_BACK.replaceAll('LAYERS', String(layers));
     this.pictures = makeTexture(gl, {}, gl.TEXTURE_2D_ARRAY);
     this.buffer = gl.createFramebuffer()!;
-    this.copy = new Program(gl, `${COMMON} void main() { oColour = vec4(texture(uVideo, vUv).rgb, 1.0); }`);
+    this.copy = new Program(gl, `${COMMON} void main() { vec3 c = texture(uVideo, vUv).rgb; oColour = vec4(${film}, 0, 0, 1); }`);
   }
 
   /** Keeps the picture on show, unless the last one is too recent. */
@@ -48,9 +55,13 @@ export class History {
     const width = Math.round(HEIGHT * stage.aspect);
     if (width !== this.width) {
       this.width = width;
-      this.kept = 0;
+      this.scene = -1;
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.pictures);
-      gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, width, HEIGHT, this.layers, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.R8, width, HEIGHT, this.layers, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+    }
+    if (this.scene !== stage.scene) {
+      this.scene = stage.scene;
+      this.kept = 0;
     }
     this.newest = (this.newest + 1) % this.layers;
     this.kept = Math.min(this.kept + 1, this.layers);
