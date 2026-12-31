@@ -17,7 +17,7 @@ The person in these pictures is drawn. With your camera on, it is you.
 3. Touch your hands together and open them again for the next effect.
 4. Stretch past both edges to fill the whole picture. Touch your hands together to go back.
 
-5. For music, pinch **thumb and middle finger** of both hands and pull a string out. Let go, and it stays. Flick it to play.
+5. For music, press **Strings**, then pinch in the air and pull. A string comes out. Let go, and it stays. Flick it to play.
 
 The first time you turn the camera on, the page fetches 10 to 20 MB of trackers. After that your browser has them.
 
@@ -27,7 +27,7 @@ The first time you turn the camera on, the page fetches 10 to 20 MB of trackers.
 
 [![Two hands pluck strings that hang in the air. With each note the player and the room turn into another world: a sorcerer, manga, a demon, an X-ray, neon](docs/strings.webp)](https://vignesh-chaturvedi.github.io/fox-window/)
 
-The length of a string is its note: long is low, short is high. Press **Strings** to choose from five instruments, or to have a song put its strings up for you. It shows which one comes next, and waits. With **Play with effects** each string brings a world of its own. Clips are recorded with the sound.
+The length of a string is its note: long is low, short is high. Pinch near an end to make it longer or shorter. Choose from five instruments, or have a song put its strings up for you. It shows which one comes next, and waits. With **Play with effects** each string brings a world of its own. Clips are recorded with the sound.
 
 **[How to play](docs/strings.md)** has every hand sign, how long a string is for which note, and seven songs note by note.
 

@@ -52,6 +52,7 @@
         <button id="listen" type="button" hidden>Play it for me</button>
         <button id="fill" type="button">Play with effects</button>
         <button id="take-down" type="button">Take them down</button>
+        <button id="done" type="button" hidden>Done</button>
       </section>
 
       <p id="caption" aria-hidden="true"><strong></strong><span></span></p>
@@ -86,7 +87,7 @@
           <option value="none">None</option>
         </select></label>
         <label><input id="named" type="checkbox" checked /> Name the effect on the window</label>
-        <label><input id="changing" type="checkbox" checked /> A new effect each time your hands meet</label>
+        <label><input id="changing" type="checkbox" checked /> A new effect when your hands meet</label>
         <label id="mirror-field" hidden><input id="mirror" type="checkbox" checked /> Mirror the picture</label>
         <label><input id="numbers" type="checkbox" /> Show timings</label>
         <button id="close-camera" type="button" hidden>Turn the camera off</button>
@@ -107,13 +108,17 @@
 
       <div id="strings" popover aria-labelledby="strings-title">
         <h2 id="strings-title">Strings in the air</h2>
-        <p>Pinch thumb and middle finger, both hands, and pull a string out. Let go, and it stays. Flick it to play.</p>
+        <p>Pinch in the air and pull: a string comes out. Let go, and it stays. Flick it to play.</p>
         <button id="handbook-open" type="button">How to play</button>
-        <label>Strings <select id="tuning"></select></label>
-        <label>Sound <select id="voice"></select></label>
-        <label>Notes <select id="scale"></select></label>
-        <label><input id="worlds" type="checkbox" checked /> With effects on, each string brings its own</label>
-        <label><input id="stringing" type="checkbox" checked /> Pull strings out with a pinch</label>
+        <div class="fields">
+          <label>Strings <select id="tuning"></select></label>
+          <label>Sound <select id="voice"></select></label>
+          <label>Notes <select id="scale"></select></label>
+        </div>
+        <div class="checks">
+          <label><input id="worlds" type="checkbox" checked /> Each string brings its own effect</label>
+          <label><input id="stringing" type="checkbox" checked /> Pull strings out with a pinch</label>
+        </div>
       </div>
 
       <div id="beat" popover aria-labelledby="beat-title">
@@ -141,12 +146,18 @@
         <button id="handbook-close" type="button">Close</button>
       </div>
       <ol class="steps">
-        <li><img src="./strings/pinch.webp" width="480" height="300" alt="Two hands, each with thumb and middle finger together and the other fingers open" /><strong>Pinch</strong> thumb and middle finger, both hands. Keep the index finger away.</li>
-        <li><img src="./strings/pull.webp" width="480" height="300" alt="A bright string between the two pinches, with its note above it" /><strong>Pull.</strong> The longer the string, the lower the note.</li>
+        <li><img src="./strings/pinch.webp" width="480" height="300" alt="Two hands, each with the thumb on the tip of the index finger" /><strong>Pinch</strong> in the air, with any finger. One hand is enough, two are quicker.</li>
+        <li><img src="./strings/pull.webp" width="480" height="300" alt="A bright string between the two pinches, with its note above it" /><strong>Pull.</strong> The longer the string, the lower the note. Marks show where the next notes are.</li>
         <li><img src="./strings/keep.webp" width="480" height="300" alt="Open hands next to a string that hangs in the air" /><strong>Let go,</strong> and it stays. Twelve fit in the air.</li>
         <li><img src="./strings/flick.webp" width="480" height="300" alt="A thumb that has just crossed a string, which swings" /><strong>Flick</strong> a fingertip across it. Faster is louder. Sweep over several for a chord.</li>
       </ol>
-      <p>To change a string, pinch one end and move it. To throw it away, push both ends together. To open a window while strings are up, let your fingertips meet first.</p>
+      <dl class="how">
+        <div><dt>Change its note</dt><dd>Pinch near one end and move it. The end opens up once you are close enough.</dd></div>
+        <div><dt>Throw it away</dt><dd>Push both ends together and let go.</dd></div>
+        <div><dt>With a mouse</dt><dd>Drag an end, or draw a new string. Sweep over strings to play them.</dd></div>
+        <div><dt>Without this panel</dt><dd>Pinch thumb and middle finger of both hands, and pull. That works at any time.</dd></div>
+        <div><dt>Open a window</dt><dd>While strings are up, let your fingertips meet first.</dd></div>
+      </dl>
       <section aria-labelledby="lengths-title">
         <h3 id="lengths-title">How long for which note</h3>
         <label>Notes <select id="lengths-scale"></select></label>

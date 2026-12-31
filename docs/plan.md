@@ -19,7 +19,8 @@ The name comes from Japanese folklore. A *kitsune no mado*, or fox's window, is 
 | Real bones for the X-ray | From the BodyParts3D atlas, which is free to use with credit. A first version sculpted the skull in code, and it looked soft next to real anatomy. |
 | Two anime characters of our own, as 3D figures | A first version let a neural network redraw your face. It looked like a cartoon of you, and nobody wants that. A character with its own hair, eyes and world does what fans expect, stays sharp at any size and costs less than a tenth of the graphics time. |
 | One drawn pixel for every pixel of the screen, and edges that are worked out instead of blurred | Glow and soft edges looked cheap. Lines, dots and masks now have edges exactly one pixel wide at any size. |
-| Strings with thumb and middle finger | Thumb and index finger already make the window. On recorded hands the middle finger never comes near the thumb while they do, so the two cannot be confused. |
+| Next to windows, strings need thumb and middle finger. Once somebody asks for strings, any pinch will do | Thumb and index finger already make the window, and on recorded hands the middle finger never comes near the thumb meanwhile. But people pinch with the index finger, and the first person to try the strings did just that. |
+| One hand can make a string, too | Two hands in front of a face hide each other, and the tracker loses one of them. |
 | Sounds made in code, not recordings | Nothing to download, every note in tune, and no licences. |
 | Hair, horns and fur made in code | They are the design. Generating them from curves makes them easy to change and adds nothing to the download. Only the face, hands and top come from a file of 350 kB. |
 

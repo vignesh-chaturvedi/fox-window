@@ -104,8 +104,9 @@ describe('the coach', () => {
 
 describe('the coach, about strings', () => {
   const ready = { event: null, phase: 'ready' } as const;
-  const say = (coach: Coach, strings: StringNews, from: number, to: number, view: Parameters<Coach['watch']>[0] = ready) => {
+  const say = (coach: Coach, news: Partial<StringNews>, from: number, to: number, view: Parameters<Coach['watch']>[0] = ready) => {
     let last: string | null = null;
+    const strings = { isInvited: false, pinching: 0, up: 0, made: 0, plucked: 0, ...news };
     for (let t = from; t < to; t += 0.1) last = coach.watch(view, 2, t, strings);
     return last;
   };
@@ -117,7 +118,7 @@ describe('the coach, about strings', () => {
     say(coach, quiet, 0.1, 9, open);
     coach.watch({ event: 'opened', phase: 'open' }, 2, 9);
     say(coach, quiet, 9.1, 12, open);
-    expect(say(coach, quiet, 12, 14)).toMatch(/thumb and middle finger/);
+    expect(say(coach, quiet, 12, 14)).toMatch(/press Strings/);
     expect(say(coach, quiet, 14, 24)).toMatch(/Stretch/);
     expect(say(coach, quiet, 24, 25)).toMatch(/Stretch/);
   });
@@ -128,6 +129,11 @@ describe('the coach, about strings', () => {
     expect(say(coach, { pinching: 2, up: 1, made: 0, plucked: 0 }, 2, 4)).toMatch(/Longer is lower/);
     expect(say(coach, { pinching: 0, up: 1, made: 1, plucked: 0 }, 9, 11)).toMatch(/Flick/);
     expect(say(coach, { pinching: 0, up: 1, made: 1, plucked: 1 }, 11, 13)).toBeNull();
+  });
+
+  it('says what to do once strings are wanted', () => {
+    expect(say(new Coach(), { isInvited: true }, 0, 1)).toMatch(/Pinch in the air/);
+    expect(say(new Coach(), { isInvited: true, pinching: 1, up: 1 }, 0, 1)).toMatch(/Longer is lower/);
   });
 
   it('explains the full picture to someone who plays', () => {

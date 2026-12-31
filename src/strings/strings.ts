@@ -1,14 +1,24 @@
-import { add, cross, distance, scale, sub, type Point } from '../gesture/geometry';
+import { add, cross, distance, mix, scale, sub, type Point } from '../gesture/geometry';
 import { HAND, measureHand, straightness, type Hand } from '../gesture/hand';
 import { Ruler, SCALES } from './notes';
-import { Pinch } from './pinch';
+import { Pinch, PINCH } from './pinch';
 
 /** Distances are in picture heights unless they say palms. Times are in seconds. */
 export const PLAY = {
   /** As many as there are places to reach. */
   most: 12,
-  /** A pinch this close to the end of a string takes hold of it. */
-  reach: 0.055,
+  /** A pinch this close to the end of a string takes hold of it: in palms, within limits. */
+  reach: 0.5,
+  reachLeast: 0.06,
+  reachMost: 0.115,
+  /** One hand that pinches firmly in the open and gets this far draws a string behind it. */
+  drawn: 0.09,
+  /** One that crosses another string so soon after that was not drawing, but strumming. */
+  strum: 0.35,
+  /** The other hand can still join in when it is this close to the loose end. */
+  join: 0.4,
+  /** Two hands further apart than this, in lengths of the longest string, do not mean the same one. */
+  tooFar: 1.2,
   /** Hands this close that both seem to pinch do so, in palms, even if it does not look like it. */
   beside: 1.8,
   /** A string pulled in shorter than this share of the shortest one is thrown away. */
@@ -20,6 +30,8 @@ export const PLAY = {
   /** In palms a second. A slower finger moves a hand, it does not pluck. */
   slowest: 3,
   hardest: 15,
+  /** A finger that runs along a string does not pluck it. This is the sine of the least angle. */
+  across: 0.4,
   /** In palms. A hand that is suddenly this far away is another hand, */
   leap: 3,
   /** and a fingertip that gets this far in one picture was not really there. */
@@ -66,6 +78,13 @@ export interface Touch {
   after: number;
 }
 
+/** Where a hand began to pinch in the open, and how far apart its fingers have been since. */
+interface Start {
+  at: Point;
+  widths: number;
+  count: number;
+}
+
 interface Pluck {
   line: Line;
   when: number;
@@ -83,15 +102,20 @@ interface Stroke {
 export const lengthOf = ({ ends: [a, b] }: Line) => distance(a, b);
 export const isHeld = ({ ends }: Line) => ends.some(({ by }) => by !== null);
 
+/** Whoever can hold an end: both hands, and a mouse. */
+const MOUSE = 2;
+
 /**
- * Strings in the air. Two hands that pinch pull one out between them, and it
- * stays where they let go. Its length is its note. Fingers that cross it make it
- * ring, and a pinch at one end takes hold of it again.
+ * Strings in the air. Two hands that pinch pull one out between them, or one hand
+ * draws it, and it stays where they let go. Its length is its note. Fingers that
+ * cross it make it ring, and a pinch at one end takes hold of it again.
  */
 export class Strings {
   readonly lines: Line[] = [];
   readonly pinches = [new Pinch(), new Pinch()] as const;
   ruler = new Ruler(SCALES[0]!.notes);
+  /** Somebody asked for strings. They need no special pinch then, not even for the first one. */
+  isInvited = false;
   /** Turned off, a pinch does nothing. Strings that are up can still be played. */
   canPull = true;
   /** While the page plays a song, nobody else does. */
@@ -103,23 +127,36 @@ export class Strings {
   onMade: (line: Line) => void = () => {};
   onGone: (line: Line) => void = () => {};
 
-  private readonly at: [Point | null, Point | null] = [null, null];
-  /** Hands that pinch in the open, waiting for the other one. */
-  private readonly free = [false, false];
-  private readonly letGo = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  private readonly at: [Point | null, Point | null, Point | null] = [null, null, null];
+  /** Hands that pinch in the open. */
+  private readonly free: (Start | null)[] = [null, null, null];
+  /** The end that each hand would take if it pinched now. */
+  private readonly aims: (End | null)[] = [null, null, null];
+  private readonly letGo = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
   private tips: ({ time: number; points: Point[] } | null)[] = [null, null];
   private readonly strokes = new Map<string, Stroke>();
   private readonly touched = new Map<number, number>();
-  /** The string that is being pulled out right now. */
+  /** The string that is being pulled out right now, and since when. */
   private fresh: Line | null = null;
+  private freshAt = 0;
   private count = 0;
+
+  /** Are hands here for strings, and not for windows? */
+  get isOpen() {
+    return this.isInvited || this.lines.length > 0;
+  }
 
   /** Is any hand pinching? Then it is not making a window. */
   get isPinching() {
-    return this.at.some(Boolean);
+    return Boolean(this.at[0] ?? this.at[1]);
   }
   get areBothPinching() {
-    return this.at.every(Boolean);
+    return Boolean(this.at[0] && this.at[1]);
+  }
+
+  /** Is a hand about to take this end? */
+  isAimedAt(end: End) {
+    return this.aims.includes(end);
   }
 
   /** Are both hands about to pull a string out? */
@@ -129,7 +166,7 @@ export class Strings {
 
   /** Where hands pinch, for drawing. */
   get grips(): readonly (Point | null)[] {
-    return this.at;
+    return this.at.slice(0, MOUSE);
   }
 
   /** Too short to keep, once it is let go. */
@@ -139,7 +176,9 @@ export class Strings {
 
   /** Takes a new sight of both hands. While they hold a window, nothing is plucked. */
   update(hands: readonly (Hand | null)[], time: number, canPluck: boolean) {
-    hands.forEach((hand, i) => this.grip(i, this.canPull ? hand : null, time));
+    hands.forEach((hand, i) => this.grip(i, this.canPull ? hand : null, time, this.isOpen));
+    this.begin(time);
+    for (const i of [0, 1]) this.draw(i, time);
     this.pull();
     const plucks = canPluck && !this.isMuted ? hands.flatMap((hand, i) => this.strike(i, hand, time)) : [];
     this.tips = hands.map((hand) => hand && { time, points: TIPS.map((tip) => hand.points[tip]!) });
@@ -148,7 +187,35 @@ export class Strings {
 
   /** The same for a mouse or a finger on the screen, which went from one spot to another. */
   drag(from: Point, to: Point, time: number, dt: number) {
-    if (dt > 0 && dt < 0.2) this.sound(this.brush('drag', from, to, time - dt, dt, 0.2, 0.6));
+    if (this.at[MOUSE]) {
+      this.at[MOUSE] = to;
+      this.draw(MOUSE, time);
+      this.pull();
+    } else {
+      this.aims[MOUSE] = this.endNear(to, PLAY.reachLeast);
+      if (dt > 0 && dt < 0.2 && !this.isMuted) this.sound(this.brush('drag', from, to, time - dt, dt, 0.2, 0.6));
+    }
+  }
+
+  /** What the mouse is doing, for its pointer. */
+  get mouse(): 'holds' | 'near' | 'none' {
+    return this.at[MOUSE] ? 'holds' : this.aims[MOUSE] ? 'near' : 'none';
+  }
+
+  /** Presses the mouse: takes the end that is there, or begins to draw. Says whether it did. */
+  press(at: Point, canDraw: boolean) {
+    const end = this.endNear(at, PLAY.reachLeast);
+    if (!end && !(canDraw && this.isOpen)) return false;
+    this.at[MOUSE] = at;
+    this.take(MOUSE, at, end);
+    return true;
+  }
+
+  lift(time: number) {
+    const at = this.at[MOUSE];
+    if (!at) return;
+    this.at[MOUSE] = null;
+    this.release(MOUSE, at, time);
   }
 
   /** Within one picture, strings ring in the order in which they were reached. */
@@ -179,23 +246,35 @@ export class Strings {
 
   clear() {
     while (this.lines.length) this.remove(this.lines[0]!);
-    this.free.fill(false);
+    this.free.fill(null);
+    this.aims.fill(null);
+    this.fresh = null;
   }
 
   /** Forgets the hands, because the next picture has nothing to do with the last. */
   reset() {
     this.clear();
+    this.isInvited = false;
     this.at.fill(null);
     this.tips = [null, null];
   }
 
+  /** The nearest end that nobody holds. */
+  private endNear(at: Point, reach: number): End | null {
+    const ends = this.lines.flatMap((line) => line.ends).filter((end) => end.by === null && distance(end, at) < reach);
+    return ends.toSorted((a, b) => distance(a, at) - distance(b, at))[0] ?? null;
+  }
+
   /** Follows one hand: does it take hold of something, or let go? */
-  private grip(i: number, hand: Hand | null, time: number) {
+  private grip(i: number, hand: Hand | null, time: number, isEasy: boolean) {
     const pinch = this.pinches[i]!;
     const had = this.at[i];
     const palm = hand ? measureHand(hand).palm : 1;
-    let at = pinch.update(hand, palm, time);
-    if (at && had && distance(at, had) > PLAY.leap * palm) {
+    const before = this.tips[i];
+    const speed = hand && before && time > before.time ? distance(hand.points[HAND.thumbTip]!, before.points[0]!) / palm / (time - before.time) : 0;
+    let at = pinch.update(hand, palm, time, { isEasy, isSecond: this.waits(1 - i), speed });
+    const isAnother = at && had && distance(at, had) > PLAY.leap * palm;
+    if (isAnother) {
       pinch.reset();
       at = null;
     }
@@ -205,30 +284,44 @@ export class Strings {
       if (!other || distance(other, at) > PLAY.beside * palm) at = null;
     }
     this.at[i] = at;
-    if (at && !had) {
-      const near = this.lines
-        .flatMap((line) => line.ends)
-        .filter((end) => end.by === null)
-        .toSorted((a, b) => distance(a, at) - distance(b, at))[0];
-      // Fingers that slip while pulling a string out get their end back.
-      const slipped = this.fresh && isHeld(this.fresh) ? this.fresh.ends.find(({ by }) => by === null) : undefined;
-      if (slipped) slipped.by = i;
-      else if (near && distance(near, at) < PLAY.reach) near.by = i;
-      else this.free[i] = true;
-      if (this.free[0] && this.free[1]) this.begin();
-    } else if (!at && had) this.release(i, pinch.last && distance(pinch.last, had) < palm ? pinch.last : had, time);
+    // Large hands are close to the camera, and need more room.
+    const reach = Math.max(PLAY.reachLeast, Math.min(PLAY.reachMost, PLAY.reach * palm));
+    const spot = at ?? (hand && isEasy && pinch.isNear ? mix(hand.points[HAND.thumbTip]!, hand.points[HAND.indexTip]!, 0.3) : null);
+    this.aims[i] = spot && !had ? this.endNear(spot, reach) : null;
+    if (at && !had) this.take(i, at, this.aims[i]!);
+    else if (!at && had) this.release(i, (!isAnother && pinch.last) || had, time);
+  }
+
+  /** Does this hand pinch firmly, with nothing at the other end yet? */
+  private waits(i: number) {
+    return this.pinches[i]!.isFirm && Boolean(this.free[i] ?? (this.fresh?.ends.some(({ by }) => by === i) && this.fresh.ends.some(({ by }) => by === null)));
+  }
+
+  /** A hand has just pinched, at the end of a string or in the open. */
+  private take(i: number, at: Point, near: End | null) {
+    // A hand that comes a little late, or slipped, gets its end of the string that is being pulled out.
+    const loose = this.fresh && isHeld(this.fresh) ? this.fresh.ends.find((end) => end.by === null && distance(end, at) < PLAY.join) : undefined;
+    const end = loose ?? near;
+    if (end) end.by = i;
+    else this.free[i] = { at, widths: 0, count: 0 };
+    this.aims[i] = null;
+  }
+
+  private heldBy(i: number) {
+    return this.lines.filter(({ ends }) => ends.some(({ by }) => by === i));
   }
 
   /** A hand lets go of whatever it held. */
   private release(i: number, spot: Point, time: number) {
-    this.free[i] = false;
-    this.letGo[i] = time;
-    for (const line of this.lines.filter(({ ends }) => ends.some(({ by }) => by === i))) {
+    this.free[i] = null;
+    const held = this.heldBy(i);
+    if (held.length) this.letGo[i] = time;
+    for (const line of held) {
       for (const end of line.ends) if (end.by === i) Object.assign(end, { x: spot.x, y: spot.y, by: null });
       // Two hands never open at quite the same time. If the other one has begun
       // to, it means to let go as well, and must not drag the string along.
       const other = line.ends.find(({ by }) => by !== null)?.by ?? null;
-      if (other !== null && this.pinches[other]!.isOpening) {
+      if (other !== null && this.pinches[other]?.isOpening) {
         const last = this.pinches[other]!.last ?? this.at[other]!;
         this.pinches[other]!.drop();
         this.at[other] = null;
@@ -238,14 +331,33 @@ export class Strings {
   }
 
   /** Both hands pinch in the open: that is a new string. */
-  private begin() {
-    this.free.fill(false);
-    if (this.lines.length >= PLAY.most) return;
-    const [a, b] = this.at as [Point, Point];
+  private begin(time: number) {
+    const [a, b] = this.at;
+    if (!this.free[0] || !this.free[1] || !a || !b || this.lines.length >= PLAY.most) return;
+    if (this.isOpen && distance(a, b) > this.ruler.longest * PLAY.tooFar) return;
+    this.free[0] = this.free[1] = null;
+    this.pullOut(a, b, [0, 1], time);
+  }
+
+  /** One hand pinches in the open and moves away from there: that is a new string, too. */
+  private draw(i: number, time: number) {
+    const [start, at] = [this.free[i], this.at[i]];
+    if (!start || !at || !this.isOpen || this.lines.length >= PLAY.most) return;
+    start.widths += this.pinches[i]?.width ?? 0;
+    start.count++;
+    if (distance(start.at, at) < PLAY.drawn) return;
+    // Hands often move on before their fingers have opened. That draws nothing.
+    const isMeant = start.widths / start.count < PINCH.firm;
+    this.free[i] = isMeant ? null : { at, widths: 0, count: 0 };
+    if (!isMeant) return;
+    this.pullOut(start.at, at, [null, i], time);
+  }
+
+  private pullOut(a: Point, b: Point, by: [number | null, number], time: number) {
     const line = this.put(a, b, this.ruler.at(distance(a, b)));
-    line.ends[0].by = 0;
-    line.ends[1].by = 1;
+    [line.ends[0].by, line.ends[1].by] = by;
     this.fresh = line;
+    this.freshAt = time;
     this.onTune(line);
   }
 
@@ -290,16 +402,30 @@ export class Strings {
   /** Which strings did the fingertips of this hand cross since the last picture? */
   private strike(i: number, hand: Hand | null, time: number) {
     const before = this.tips[i];
-    if (!hand || !before || this.at[i] || time - this.letGo[i]! < PLAY.calm) return [];
+    if (!hand || !before || time - this.letGo[i]! < PLAY.calm) return [];
+    // A hand that holds a string does not play. But one that has only just begun to
+    // draw may turn out to be strumming, with its fingers together as on a plectrum.
+    const [held] = this.heldBy(i);
+    const isDrawing = held && held === this.fresh && held.ends[0].by === null && time - this.freshAt < PLAY.strum;
+    if (held && !isDrawing) return [];
     const dt = time - before.time;
     // After a gap nobody knows which way the finger went.
     if (dt <= 0 || dt > 0.12) return [];
     const { palm } = measureHand(hand);
-    return TIPS.flatMap((tip, finger) => {
+    const plucks = TIPS.flatMap((tip, finger) => {
       // Tips of curled fingers are hidden, and only guessed.
       if (finger > 0 && straightness([3, 2, 1, 0].map((k) => hand.world[tip - k]!)) < 0.5) return [];
       return this.brush(`${i} ${finger}`, before.points[finger]!, hand.points[tip]!, before.time, dt, palm);
-    });
+    }).filter(({ line }) => line !== held);
+    if (plucks.length) {
+      // It draws nothing until it pinches again.
+      this.free[i] = null;
+      if (held) {
+        this.fresh = null;
+        this.remove(held);
+      }
+    }
+    return plucks;
   }
 
   /** Every string between two spots, for something that moved from one to the other. */
@@ -311,7 +437,7 @@ export class Strings {
       const [a, b] = line.ends;
       const along = sub(b, a);
       const turn = cross(path, along);
-      if (Math.abs(turn) < 1e-9) return [];
+      if (Math.abs(turn) < PLAY.across * Math.hypot(path.x, path.y) * Math.hypot(along.x, along.y)) return [];
       const share = cross(sub(a, from), along) / turn;
       const at = cross(sub(a, from), path) / turn;
       const extra = PLAY.margin / Math.hypot(along.x, along.y);

@@ -4,21 +4,22 @@ Pull a string out of the air, let go, and flick it. Its length is its note: long
 
 | | | | |
 | --- | --- | --- | --- |
-| ![Two hands, each with thumb and middle finger together and the other fingers open](../public/strings/pinch.webp) **1. Pinch** thumb and middle finger, both hands | ![A string between the two pinches, with its note above it](../public/strings/pull.webp) **2. Pull** until the note is right | ![Open hands next to a string that hangs in the air](../public/strings/keep.webp) **3. Let go,** and it stays | ![A thumb that has just crossed a string, which swings](../public/strings/flick.webp) **4. Flick** a fingertip across it |
+| ![Two hands, each with the thumb on the tip of the index finger](../public/strings/pinch.webp) **1. Pinch** in the air, with any finger | ![A string between the two pinches, with its note above it](../public/strings/pull.webp) **2. Pull** until the note is right | ![Open hands next to a string that hangs in the air](../public/strings/keep.webp) **3. Let go,** and it stays | ![A thumb that has just crossed a string, which swings](../public/strings/flick.webp) **4. Flick** a fingertip across it |
 
 ## Every hand sign
 
 | To do this | Do that |
 | --- | --- |
-| Make a string | Pinch thumb and middle finger of both hands, then pull your hands apart. Keep your index fingers away from your thumbs. |
-| Keep it | Open both hands. Twelve strings fit in the air. |
+| Make a string | Press **Strings** once. Then pinch in the air, with any finger, and pull. Two hands pull it apart. One hand draws it like a line. |
+| Keep it | Let go. Twelve strings fit in the air. |
 | Play it | Flick a fingertip across it. Thumbs work best. Faster is louder. |
 | Play a chord | Sweep over several strings. |
-| Change its note | Pinch one end and move it. |
+| Change its note | Pinch near one end and move it. The end opens into a white ring once you are close enough. |
 | Throw it away | Push both ends together and let go. |
-| Open a window while strings are up | Let your fingertips meet first, then stretch as usual. |
+| Make one without pressing anything | Pinch thumb and **middle finger** of both hands, and pull. Keep your index fingers away from your thumbs, because those two make the window. |
+| Open a window while strings are up | Let your fingertips meet, then stretch as usual. |
 
-Thumb and index finger make the window, as always. A mouse, or a finger on a touch screen, plucks strings too.
+A mouse works too. Drag an end to stretch a string, draw a new one anywhere, and sweep over strings to play them. On a touch screen, a finger plucks and stretches.
 
 ## How long for which note
 
@@ -110,4 +111,5 @@ Press **Play with effects**, or stretch a window past both edges, and the effect
 - **The sound comes late.** Bluetooth headphones add up to a quarter of a second. Speakers or a cable do not.
 - **No sound.** Browsers allow it only after a click on the page. Click once, then play.
 - **Strings appear when they should not.** Turn off **Pull strings out with a pinch** in the **Strings** panel. Songs still work.
+- **A string ends in the wrong place.** It ends where your fingers were closest. Stop for a moment before you let go.
 - **A flick is missed.** Give your hands more light, and keep them fully in the picture. The camera takes about 30 pictures a second, and a hand that blurs is hard to follow.

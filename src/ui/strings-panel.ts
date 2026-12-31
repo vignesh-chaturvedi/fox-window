@@ -27,6 +27,8 @@ export class StringsPanel {
   private readonly listen = find('listen');
   private readonly full = find('fill');
   private readonly note = find('lesson');
+  private readonly down = find('take-down');
+  private readonly done = find('done');
   private readonly handbook = find<HTMLDialogElement>('handbook');
   private id = '';
 
@@ -37,6 +39,11 @@ export class StringsPanel {
     private readonly changed: () => void,
   ) {
     const { strings } = player;
+    const panel = find('strings');
+    // Whoever opens this wants strings, and need not know a special pinch for the first one.
+    panel.addEventListener('toggle', (event) => {
+      if ((event as ToggleEvent).newState === 'open' && !concert.demo) strings.isInvited = true;
+    });
 
     const songs = element('optgroup');
     songs.label = 'Songs';
@@ -56,7 +63,7 @@ export class StringsPanel {
     this.tuning.addEventListener('change', () => {
       this.put(this.tuning.value);
       // The panel would cover half of the strings.
-      if (this.tuning.value) find('strings').hidePopover();
+      if (this.tuning.value) panel.hidePopover();
     });
     this.voice.addEventListener('change', () => {
       concert.wake();
@@ -69,7 +76,8 @@ export class StringsPanel {
       memory.set('scale', concert.scale.id);
     });
     this.listen.addEventListener('click', () => this.toggle());
-    find('take-down').addEventListener('click', () => concert.takeDown());
+    this.down.addEventListener('click', () => this.takeDown());
+    this.done.addEventListener('click', () => this.takeDown());
     this.full.addEventListener('click', () => this.fill());
     const worlds = find<HTMLInputElement>('worlds');
     worlds.checked = memory.get('worlds') !== 'no';
@@ -88,7 +96,7 @@ export class StringsPanel {
 
     concert.onChange = () => this.show();
     find('handbook-open').addEventListener('click', () => {
-      find('strings').hidePopover();
+      panel.hidePopover();
       this.explain();
       this.handbook.showModal();
     });
@@ -119,6 +127,12 @@ export class StringsPanel {
     this.changed();
   }
 
+  /** Takes the strings down. If there are none, nobody wants any for now. */
+  takeDown() {
+    if (this.player.strings.lines.length) this.concert.takeDown();
+    else this.player.strings.isInvited = false;
+  }
+
   /** Plays the song, or stops it. */
   toggle() {
     const { lesson } = this.concert;
@@ -135,9 +149,18 @@ export class StringsPanel {
   /** Call once per drawn picture. */
   watch() {
     const { lesson } = this.concert;
-    const count = this.player.strings.lines.length;
-    this.bar.hidden = count === 0;
-    if (!count) return;
+    const { strings } = this.player;
+    const count = strings.lines.length;
+    this.bar.hidden = !strings.isOpen;
+    this.down.hidden = this.full.hidden = !count;
+    this.done.hidden = Boolean(count);
+    // Hands that pull a string need the whole picture.
+    if (strings.isPinching && count && find('strings').matches(':popover-open')) find('strings').hidePopover();
+    if (!count) {
+      say(this.title, 'Strings');
+      say(this.note, 'Pinch in the air and pull.');
+      return;
+    }
     say(this.full, this.player.isFull ? 'Show the camera' : 'Play with effects');
     say(this.title, lesson?.song.name ?? TUNINGS.find(({ id }) => id === this.id)?.name ?? (count === 1 ? 'One string' : `${count} strings`));
     if (!lesson) say(this.note, 'Flick a string to play it.');

@@ -26,6 +26,8 @@ export const TUNING = {
   duplicate: 0.45,
   /** and so are two left hands, or two right ones, that are this close. */
   sameSide: 1.5,
+  /** A second hand that is this much smaller, within a palm of the first, is only some of its fingers. */
+  ghost: 0.7,
   /** A hand that jumps further than this in one frame is probably a mistake. */
   leap: 1.6,
   /** How long the window takes to snap open, shut, and over the whole picture. */
@@ -179,7 +181,7 @@ export class FrameTracker {
       this.since = Number.NaN;
     } else {
       this.corners = outline.corners;
-      if (this.held(this.open ? this.isShut(outline) : this.framing(outline) && this.isAsked(time), time)) {
+      if (this.held(this.open ? this.isShut(outline) : this.framing(outline) && this.isAsked(outline, time), time)) {
         if (this.open) this.shut('closed');
         else {
           this.open = true;
@@ -192,7 +194,7 @@ export class FrameTracker {
         this.comeBack(outline, time);
       }
     }
-    this.refused = this.careful && !this.open && outline !== null && this.framing(outline) && !this.isAsked(time);
+    this.refused = this.careful && !this.open && outline !== null && this.framing(outline) && !this.isAsked(outline, time);
     this.outline = outline;
   }
 
@@ -295,9 +297,9 @@ export class FrameTracker {
     return !this.full || (this.busy === 'none' && (!this.careful || outline.met));
   }
 
-  /** Is this pose meant to open a window? */
-  private isAsked(time: number) {
-    return this.busy === 'none' && (!this.careful || time - this.met < TUNING.meeting);
+  /** Is this pose meant to open a window? If care is needed, hands have to meet first, and part again. */
+  private isAsked(outline: Outline, time: number) {
+    return this.busy === 'none' && (!this.careful || (!outline.met && time - this.met < TUNING.meeting));
   }
 
   /** From the whole picture back to the hands, once they frame something again. */
@@ -338,8 +340,10 @@ export class FrameTracker {
       const [p, q] = found as [Slot, Slot];
       const apart = distance(p.shape.palmCentre, q.shape.palmCentre);
       const least = p.hand.side === q.hand.side ? TUNING.sameSide : TUNING.duplicate;
-      if (apart < least * Math.min(p.shape.palm, q.shape.palm)) {
-        found.sort((s, t) => t.hand.score - s.hand.score);
+      const [small, large] = [Math.min(p.shape.palm, q.shape.palm), Math.max(p.shape.palm, q.shape.palm)];
+      const isGhost = small < TUNING.ghost * large && apart < large;
+      if (isGhost || apart < least * small) {
+        found.sort((s, t) => (isGhost ? t.shape.palm - s.shape.palm : t.hand.score - s.hand.score));
         found.length = 1;
       }
     }

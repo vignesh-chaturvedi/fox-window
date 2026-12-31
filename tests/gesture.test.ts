@@ -136,6 +136,15 @@ describe('hands that go missing', () => {
     expect(view.hands).toHaveLength(1);
   });
 
+  it('takes a small hand among the fingers of another for what it is', () => {
+    const [left] = framing(0.6) as [Hand, Hand];
+    const ghost = makeHand({ x: 0.42, y: 0.52 }, 0, 0.8, 'right', 0.07);
+    const { view } = play(new FrameTracker(), repeat(20, () => [left, ghost]));
+    expect(view.phase).toBe('searching');
+    expect(view.hands).toHaveLength(1);
+    expect(view.hands[0]!.side).toBe('left');
+  });
+
   it('ignores a single result that leaps across the picture', () => {
     const tracker = new FrameTracker();
     const steady = play(tracker, repeat(20, () => framing(0.5))).view.corners;

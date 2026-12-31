@@ -109,6 +109,37 @@ test('strings go up for a song, wait for the right one, and come down again', as
   await expect(page.getByRole('heading', { name: 'Fox Window' })).toBeVisible();
 });
 
+test('strings can be drawn, stretched and taken down with a mouse', async ({ page }) => {
+  await page.goto('/?effect=past');
+  await page.getByRole('button', { name: 'Use my camera' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'live');
+  await page.mouse.move(100, 100);
+  await page.getByRole('button', { name: 'Strings' }).click();
+  const bar = page.locator('#concert');
+  await expect(bar).toContainText('Pinch in the air and pull');
+  // Nothing sticks out of the panel, and the menus stand in one column.
+  const panel = page.locator('#strings');
+  expect(await panel.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
+  const lefts = await panel.getByRole('combobox').evaluateAll((menus) => menus.map((menu) => menu.getBoundingClientRect().left));
+  expect(new Set(lefts).size).toBe(1);
+
+  const drag = async (from: number, to: number) => {
+    await page.mouse.move(from, 560);
+    await page.mouse.down();
+    await page.mouse.move(to, 560, { steps: 8 });
+    await page.mouse.up();
+  };
+  await drag(200, 420);
+  await expect(bar).toContainText('One string');
+  // From its end on, it gets longer instead of there being two.
+  await drag(422, 600);
+  await expect(bar).toContainText('One string');
+  await page.mouse.move(640, 300);
+  await page.getByRole('button', { name: 'Take them down' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(bar).toBeHidden();
+});
+
 test('the page plays a song, and a clip has the sound in it', async ({ page }) => {
   await page.goto('/?effect=past');
   await putUp(page, 'Ode to Joy');

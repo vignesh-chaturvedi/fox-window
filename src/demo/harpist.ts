@@ -10,16 +10,24 @@ type Pose = readonly Joint[];
 
 const PALM = 0.222;
 
-/** Thumb and middle finger together, the other three open. */
+/** Thumb and index finger together, the way everyone pinches. */
 const PINCH: Pose = [
+  [0, 0, 0], [0.2, 0.27, -0.05], [0.5, 0.55, -0.1], [0.86, 0.69, -0.16], [1.17, 0.64, -0.2],
+  [0.99, 0.14, 0], [1.39, 0.3, -0.12], [1.44, 0.53, -0.2], [1.25, 0.67, -0.21],
+  [1, -0.08, 0.02], [1.47, -0.07, 0], [1.77, -0.07, -0.02], [2, -0.06, -0.03],
+  [0.93, -0.3, 0.04], [1.38, -0.34, 0.02], [1.65, -0.36, 0], [1.87, -0.36, -0.02],
+  [0.83, -0.48, 0.06], [1.13, -0.66, 0.04], [1.33, -0.76, 0.02], [1.5, -0.83, 0],
+];
+/** Thumb and middle finger together, the other three open. This one cannot be mistaken for a window. */
+const MIDDLE: Pose = [
   [0, 0, 0], [0.2, 0.26, -0.05], [0.5, 0.52, -0.1], [0.85, 0.6, -0.16], [1.14, 0.49, -0.2],
   [0.99, 0.14, 0], [1.41, 0.2, -0.02], [1.67, 0.2, -0.03], [1.89, 0.17, -0.03],
   [1, -0.08, 0.02], [1.38, 0, -0.18], [1.43, 0.24, -0.26], [1.2, 0.48, -0.22],
   [0.93, -0.3, 0.04], [1.38, -0.34, 0.02], [1.65, -0.36, 0], [1.87, -0.36, -0.02],
   [0.83, -0.48, 0.06], [1.13, -0.66, 0.04], [1.33, -0.76, 0.02], [1.5, -0.83, 0],
 ];
-/** The same a moment later, when the fingers have let go. */
-const LOOSE: Pose = PINCH.map((joint, i) => {
+/** A moment later, when the fingers have let go. */
+const LOOSE: Pose = MIDDLE.map((joint, i) => {
   const open: Record<number, Joint> = { 3: [0.78, 0.76, -0.14], 4: [1, 0.86, -0.16], 10: [1.42, -0.12, -0.08], 11: [1.66, -0.08, -0.12], 12: [1.82, -0.06, -0.14] };
   return open[i] ?? joint;
 });
@@ -62,10 +70,11 @@ const ease = (t: number) => {
   return x * x * (3 - 2 * x);
 };
 
-/** Both hands with thumb and middle finger at these two spots. `open` goes from 0, touching, to 1. */
-export const pinching = (left: Point, right: Point, open = 0): Hand[] => {
-  const pose = blend(PINCH, LOOSE, open);
-  const grip = between(PINCH, 4, 12);
+/** Both hands with thumb and one finger at these two spots. `open` goes from 0, touching, to 1. */
+export const pinching = (left: Point, right: Point, open = 0, finger: 'index' | 'middle' = 'index'): Hand[] => {
+  const closed = finger === 'index' ? PINCH : MIDDLE;
+  const pose = blend(closed, LOOSE, open);
+  const grip = between(closed, 4, finger === 'index' ? 8 : 12);
   return [place(pose, -1, left, grip, 0.42), place(pose, 1, right, grip, 0.42)];
 };
 

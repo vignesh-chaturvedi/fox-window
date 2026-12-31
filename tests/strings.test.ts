@@ -47,7 +47,7 @@ class Room {
 
   /** Pulls a string out between two hands, and lets go. */
   pull(from: number, to: number, y = 0.4) {
-    const at = (half: number, open: number) => pinching({ x: MIDDLE - half / 2, y }, { x: MIDDLE + half / 2, y }, open);
+    const at = (half: number, open: number) => pinching({ x: MIDDLE - half / 2, y }, { x: MIDDLE + half / 2, y }, open, 'middle');
     // Hands come together, and the fingers close on the way.
     return this.play(0.4, (t) => at(0.6 + (from - 0.6) * (t / 0.4), 1 - t / 0.4))
       .play(0.2, () => at(from, 0))
@@ -124,7 +124,7 @@ describe('songs', () => {
   });
 });
 
-describe('pulling a string', () => {
+describe('pulling a string next to windows, with thumb and middle finger', () => {
   it('makes one whose length is its note, and it stays', () => {
     const { strings, events } = new Room().pull(0.2, 0.6);
     expect(strings.lines).toHaveLength(1);
@@ -159,21 +159,25 @@ describe('pulling a string', () => {
   });
 
   it('is not confused by hands that point, with the thumb on a curled finger', () => {
-    const pointing = pinching({ x: 0.5, y: 0.4 }, { x: 1.2, y: 0.4 });
-    for (const { world } of pointing) {
-      const { x, y, z } = world[9]!;
-      // The tip of the middle finger is back at its knuckle.
-      world[10] = { x: x + 0.035, y, z };
-      world[11] = { x: x + 0.03, y, z: z + 0.03 };
-      world[12] = { x: x + 0.008, y, z: z + 0.03 };
+    for (const isInvited of [false, true]) {
+      const pointing = pinching({ x: 0.5, y: 0.4 }, { x: 1.2, y: 0.4 }, 0, 'middle');
+      for (const { world } of pointing) {
+        const { x, y, z } = world[9]!;
+        // The tip of the middle finger is back at its knuckle.
+        world[10] = { x: x + 0.035, y, z };
+        world[11] = { x: x + 0.03, y, z: z + 0.03 };
+        world[12] = { x: x + 0.008, y, z: z + 0.03 };
+      }
+      const room = new Room();
+      room.strings.isInvited = isInvited;
+      const { strings } = room.play(1, () => pointing);
+      expect(strings.isPinching).toBe(false);
+      expect(strings.lines).toHaveLength(0);
     }
-    const { strings } = new Room().play(1, () => pointing);
-    expect(strings.isPinching).toBe(false);
-    expect(strings.lines).toHaveLength(0);
   });
 
   it('needs both hands', () => {
-    const { strings } = new Room().play(1, () => pinching({ x: 0.5, y: 0.4 }, { x: 1.2, y: 0.4 }).slice(0, 1));
+    const { strings } = new Room().play(1, () => pinching({ x: 0.5, y: 0.4 }, { x: 1.2, y: 0.4 }, 0, 'middle').slice(0, 1));
     expect(strings.lines).toHaveLength(0);
     expect(strings.isPinching).toBe(true);
   });
@@ -191,13 +195,84 @@ describe('pulling a string', () => {
   });
 });
 
+/** A room in which somebody has asked for strings. */
+const invited = () => {
+  const room = new Room();
+  room.strings.isInvited = true;
+  return room;
+};
+const AWAY = { x: 9, y: 0 };
+/** The left hand alone, at one spot. Without anything else it pinches with the index finger. */
+const one = (at: Point, open = 0): Hand[] => pinching(at, AWAY, open).slice(0, 1);
+/** Moves the thumb this far away from the index finger, in palms. */
+const loosen = (hands: Hand[], gap: number): Hand[] =>
+  hands.map((hand) => {
+    const points = [...hand.points];
+    const index = points[8]!;
+    const palm = distance(points[0]!, points[9]!);
+    points[4] = { x: index.x, y: index.y + gap * palm };
+    return { ...hand, points };
+  });
+
+/** Both hands, this far apart. */
+const two = (apart: number, open = 0): Hand[] => pinching({ x: MIDDLE - apart / 2, y: 0.4 }, { x: MIDDLE + apart / 2, y: 0.4 }, open);
+/** From one spot to another in half a second. */
+const along = (from: number, to: number, t: number): Point => ({ x: from + (to - from) * Math.min(1, t / 0.5), y: 0.4 });
+
+describe('when strings are wanted', () => {
+  it('any pinch of both hands pulls one out', () => {
+    const room = invited().play(0.3, () => two(0.2, 1)).play(0.3, () => two(0.2)).play(0.8, (t) => two(0.2 + 0.4 * Math.min(1, t / 0.6))).play(0.3, (t) => two(0.6, Math.min(1, t / 0.15)));
+    expect(room.strings.lines).toHaveLength(1);
+    expect(lengthOf(room.strings.lines[0]!)).toBeCloseTo(0.6, 1);
+    // No window got in the way.
+    expect(room.events).toEqual([]);
+  });
+
+  it('one hand is enough: pinch, move, let go', () => {
+    const room = invited().play(0.3, () => one(along(0.5, 0.95, 0), 1)).play(0.3, () => one(along(0.5, 0.95, 0))).play(0.8, (t) => one(along(0.5, 0.95, t))).play(0.4, (t) => one(along(0.5, 0.95, 1), Math.min(1, t / 0.15)));
+    expect(room.strings.lines).toHaveLength(1);
+    const [line] = room.strings.lines;
+    expect(lengthOf(line!)).toBeCloseTo(0.45, 1);
+    expect(line!.note).toBe(room.strings.ruler.at(lengthOf(line!)));
+    expect(line!.ends.every(({ by }) => by === null)).toBe(true);
+  });
+
+  it('a second hand can still join in', () => {
+    const room = invited().play(0.3, () => one({ x: 0.8, y: 0.4 })).play(0.6, (t) => one(along(0.8, 0.5, t))).play(0.4, () => pinching({ x: 0.5, y: 0.4 }, { x: 1, y: 0.4 }));
+    expect(room.strings.lines).toHaveLength(1);
+    expect(room.strings.lines[0]!.ends.map(({ by }) => by).toSorted()).toEqual([0, 1]);
+    expect(lengthOf(room.strings.lines[0]!)).toBeCloseTo(0.5, 1);
+  });
+
+  it('open hands that come together and part do not open a window by mistake', () => {
+    const room = invited().play(0.5, () => two(0.2, 1)).play(0.4, () => two(0.2)).play(0.5, () => two(0.5)).play(0.4, () => two(0.5, 1));
+    expect(room.events).toEqual([]);
+    expect(room.strings.lines).toHaveLength(1);
+  });
+
+  it('a pinch makes a window go', () => {
+    const room = invited().play(0.4, () => framing(0.36)).play(0.6, () => framing(0.6));
+    expect(room.events).toEqual(['opened']);
+    room.play(0.3, () => two(0.5));
+    expect(room.events).toEqual(['opened', 'lost']);
+    expect(room.strings.lines).toHaveLength(1);
+  });
+
+  it('draws nothing when a hand moves on with its fingers half closed', () => {
+    // Now and then they touch, as real ones do.
+    const room = invited().play(0.3, () => loosen(one({ x: 0.5, y: 0.4 }), 0.9)).play(1, (t) => loosen(one({ x: 0.5 + 0.5 * t, y: 0.4 }), Math.round(t * FPS) % 4 ? 0.29 : 0.15));
+    expect(room.strings.lines).toHaveLength(0);
+  });
+
+});
+
 /** One end of a string is at `still`. The right hand moves the other one. */
 const move = (room: Room, from: Point, to: Point) =>
   room
-    .play(0.3, () => pinching({ x: -1, y: 0 }, from, 1).slice(1))
-    .play(0.3, () => pinching({ x: -1, y: 0 }, from).slice(1))
-    .play(0.7, (t) => pinching({ x: -1, y: 0 }, { x: from.x + (to.x - from.x) * Math.min(1, t / 0.5), y: from.y + (to.y - from.y) * Math.min(1, t / 0.5) }).slice(1))
-    .play(0.3, (t) => pinching({ x: -1, y: 0 }, to, Math.min(1, t / 0.15)).slice(1))
+    .play(0.3, () => pinching(AWAY, from, 1).slice(1))
+    .play(0.3, () => pinching(AWAY, from).slice(1))
+    .play(0.7, (t) => pinching(AWAY, { x: from.x + (to.x - from.x) * Math.min(1, t / 0.5), y: from.y + (to.y - from.y) * Math.min(1, t / 0.5) }).slice(1))
+    .play(0.3, (t) => pinching(AWAY, to, Math.min(1, t / 0.15)).slice(1))
     .play(0.5, () => []);
 
 /** A room with a string in the middle of it. */
@@ -222,6 +297,17 @@ describe('a string that is up', () => {
     expect(room.strings.lines).toHaveLength(1);
     expect(lengthOf(line)).toBeCloseTo(0.6, 1);
     expect(line.note).toBeLessThan(noteOf('C5'));
+  });
+
+  it('can be taken from half a palm away, and shows that it can', () => {
+    const { room, line } = up();
+    const near = { x: 0.98, y: 0.45 };
+    room.play(0.2, () => pinching(AWAY, near, 0.5).slice(1));
+    expect(room.strings.isAimedAt(line.ends[1])).toBe(true);
+    expect(room.strings.isAimedAt(line.ends[0])).toBe(false);
+    move(room, near, { x: 1.15, y: 0.42 });
+    expect(room.strings.lines).toHaveLength(1);
+    expect(lengthOf(line)).toBeCloseTo(0.65, 1);
   });
 
   it('goes when its ends are pushed together', () => {
@@ -250,6 +336,43 @@ describe('a string that is up', () => {
     expect(room.heard).toEqual([]);
   });
 
+  it('stays silent when a finger runs along it', () => {
+    const { room } = up();
+    for (let i = 1; i < 10; i++) room.strings.drag({ x: 0.5 + 0.04 * (i - 1), y: 0.395 + 0.001 * i }, { x: 0.5 + 0.04 * i, y: 0.396 + 0.001 * i }, i / 60, 1 / 60);
+    expect(room.heard).toEqual([]);
+  });
+
+  it('can be strummed with closed fingers, which draws nothing', () => {
+    const { room } = up();
+    room.play(0.3, () => one({ x: 0.7, y: 0.25 })).play(0.3, (t) => one({ x: 0.7, y: 0.25 + 0.35 * Math.min(1, t / 0.12) })).play(0.6, (t) => one({ x: 0.7 + 0.2 * t, y: 0.6 }));
+    expect(room.heard).toEqual(['C5']);
+    expect(room.strings.lines).toHaveLength(1);
+  });
+
+  it('is left alone when two hands pinch to close a window', () => {
+    const { room } = up();
+    room.play(0.4, () => framing(0.36)).play(0.6, () => framing(0.6));
+    expect(room.events).toEqual(['opened']);
+    room.play(0.6, () => framing(0.6, 0.04));
+    expect(room.events).toEqual(['opened', 'closed']);
+    expect(room.strings.lines).toHaveLength(1);
+  });
+
+  it('can be stretched with a mouse, which also draws new ones', () => {
+    const { room, line } = up();
+    const { strings } = room;
+    expect(strings.press({ x: 0.92, y: 0.41 }, true)).toBe(true);
+    strings.drag({ x: 0.92, y: 0.41 }, { x: 1.1, y: 0.4 }, 0.1, 0.02);
+    strings.lift(0.2);
+    expect(lengthOf(line)).toBeCloseTo(0.6, 2);
+    expect(strings.press({ x: 0.3, y: 0.7 }, true)).toBe(true);
+    for (let i = 1; i <= 10; i++) strings.drag({ x: 0.3, y: 0.7 }, { x: 0.3 + 0.03 * i, y: 0.7 }, 0.3 + i / 50, 0.02);
+    strings.lift(0.6);
+    expect(strings.lines.map((one_) => lengthOf(one_).toFixed(2))).toEqual(['0.60', '0.30']);
+    // A finger on a touch screen plays instead.
+    expect(strings.press({ x: 0.3, y: 0.9 }, false)).toBe(false);
+  });
+
   it('can be played with a mouse', () => {
     const { room } = up();
     for (let i = 1; i < 10; i++) room.strings.drag({ x: 0.7, y: 0.3 + 0.02 * (i - 1) }, { x: 0.7, y: 0.3 + 0.02 * i }, i / 60, 1 / 60);
@@ -272,9 +395,6 @@ describe('a string that is up', () => {
     room.play(1.5, () => framing(0.6));
     expect(room.events).toEqual([]);
     expect(room.gesture.tick(room.time).isRefused).toBe(true);
-    // Two hands far apart that each pinch have not met.
-    room.play(0.4, () => framing(0.6, 0.04)).play(0.6, () => framing(0.6));
-    expect(room.events).toEqual([]);
     room.play(0.4, () => framing(0.36)).play(0.6, () => framing(0.6));
     expect(room.events).toEqual(['opened']);
   });
@@ -288,6 +408,7 @@ describe('a string that is up', () => {
   it('leaves the effect alone that fills the picture, until the hands meet', () => {
     const { room } = up();
     room.gesture.takeOver(true);
+    // Two hands far apart that each pinch have not met.
     room.play(2, () => framing(0.6, 0.04)).play(1, () => framing(0.6));
     expect(room.events).toEqual(['takeover']);
     room.play(0.6, () => framing(0.27));

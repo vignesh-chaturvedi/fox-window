@@ -142,17 +142,33 @@ const run = (player: Player) => {
   find('concert-open').addEventListener('click', useCamera);
   pause.addEventListener('click', () => still(!player.paused));
 
-  // Strings can be plucked with a mouse or a finger on the screen, too.
+  // Strings can be plucked, stretched and drawn with a mouse, too. A finger on the screen plucks and stretches.
+  const { stage, strings: air } = player;
   let pointer: { x: number; y: number; time: number } | null = null;
-  player.stage.canvas.addEventListener('pointermove', ({ clientX, clientY, timeStamp }) => {
-    const { stage } = player;
+  const placeOf = ({ clientX, clientY, timeStamp }: PointerEvent) => {
     const box = stage.canvas.getBoundingClientRect();
     const [x, y, width, height] = stage.view;
-    const next = { x: x + ((clientX - box.x) / box.width) * width, y: y + ((clientY - box.y) / box.height) * height, time: timeStamp / 1000 };
-    if (pointer && !player.strings.isMuted) player.strings.drag(pointer, next, next.time, next.time - pointer.time);
-    pointer = next;
+    return { x: x + ((clientX - box.x) / box.width) * width, y: y + ((clientY - box.y) / box.height) * height, time: timeStamp / 1000 };
+  };
+  const mark = () => (stage.canvas.style.cursor = air.mouse === 'holds' ? 'grabbing' : air.mouse === 'near' ? 'grab' : air.isOpen ? 'crosshair' : '');
+  stage.canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !air.press((pointer = placeOf(event)), event.pointerType === 'mouse')) return;
+    concert.wake();
+    stage.canvas.setPointerCapture(event.pointerId);
+    mark();
   });
-  player.stage.canvas.addEventListener('pointerleave', () => (pointer = null));
+  stage.canvas.addEventListener('pointermove', (event) => {
+    const next = placeOf(event);
+    if (pointer) air.drag(pointer, next, next.time, next.time - pointer.time);
+    pointer = next;
+    mark();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const)
+    stage.canvas.addEventListener(type, (event) => {
+      air.lift(event.timeStamp / 1000);
+      if (type !== 'pointerup') pointer = null;
+      mark();
+    });
 
   let touched = 0;
   const touch = () => (touched = performance.now() / 1000);
@@ -184,12 +200,14 @@ const run = (player: Player) => {
     root.dataset.phase = view.phase;
     const { lines, grips } = player.strings;
     const busy = view.phase === 'open' || view.phase === 'full' || lines.length > 0;
-    flag('strings', lines.length > 0);
+    // A window that was opened on purpose means that nobody wants strings any more.
+    if (view.event === 'opened' && !lines.length) player.strings.isInvited = false;
+    flag('strings', player.strings.isOpen);
     flag('quiet', live !== null && busy && time - touched > IDLE && !document.querySelector(':popover-open'));
     if (live && trackers) {
       if (trackers.failed) say(hint, 'Hand tracking did not start. Reload the page to try again.');
       else if (!trackers.handsReady) say(hint, 'Getting ready');
-      else say(hint, coach.watch(view, player.hands, time, { pinching: grips.filter(Boolean).length, up: lines.length, made: concert.made, plucked: concert.plucked }) ?? '');
+      else say(hint, coach.watch(view, player.hands, time, { isInvited: player.strings.isInvited, pinching: grips.filter(Boolean).length, up: lines.length, made: concert.made, plucked: concert.plucked }) ?? '');
     }
     if (!find('timings').hidden) measure(time);
   };
@@ -201,7 +219,7 @@ const run = (player: Player) => {
     t: () => beat.tap(),
     m: () => strings.toggle(),
     w: () => strings.fill(),
-    x: () => concert.takeDown(),
+    x: () => strings.takeDown(),
     f: () => find('expand').click(),
   };
   addEventListener('keydown', (event) => {

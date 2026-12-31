@@ -10,11 +10,12 @@ const HINTS = {
   full: 'Stretch past both edges to fill the whole picture.',
   release: 'Lower your hands if you like. Touch them together to go back.',
   worlds: 'Each string brings an effect of its own. Touch your hands together to go back.',
-  invite: 'Now try music: pinch thumb and middle finger, both hands, and pull a string out.',
+  invite: 'Now try music: press Strings, then pinch in the air and pull.',
   second: 'Pinch with thumb and middle finger of the other hand too.',
+  pull: 'Pinch in the air and pull. A string comes out.',
   keep: 'Longer is lower, shorter is higher. Let go, and it stays.',
   flick: 'Flick it with a fingertip.',
-  change: 'Pinch one end to move it. Push both ends together to throw it away.',
+  change: 'Pinch near an end to move it. Push both ends together to throw it away.',
   meet: 'To open a window, let your fingertips meet first.',
 } as const;
 type Hint = keyof typeof HINTS;
@@ -26,6 +27,8 @@ const SHOW = 5;
 
 /** What the hands have to do with strings. */
 export interface StringNews {
+  /** Somebody asked for strings. */
+  isInvited: boolean;
   /** Hands that pinch right now. */
   pinching: number;
   /** Strings in the air, how many were ever pulled out, and how often one was plucked. */
@@ -35,7 +38,7 @@ export interface StringNews {
 }
 /** What it needs to know about the window. */
 type Glance = Pick<FrameView, 'phase' | 'event'> & Partial<Pick<FrameView, 'isRefused' | 'thread'>>;
-const NO_STRINGS: StringNews = { pinching: 0, up: 0, made: 0, plucked: 0 };
+const NO_STRINGS: StringNews = { isInvited: false, pinching: 0, up: 0, made: 0, plucked: 0 };
 
 /**
  * Says what to do next, and only when the person seems stuck. Lessons are given
@@ -52,7 +55,7 @@ export class Coach {
   /** `hands` is how many are in the picture. Returns what to say, or nothing. */
   watch({ phase, event, isRefused = false, thread }: Glance, hands: number, time: number, strings = NO_STRINGS): string | null {
     const open = phase === 'open' || phase === 'full';
-    const playing = strings.up > 0 || strings.pinching > 0;
+    const playing = strings.isInvited || strings.up > 0 || strings.pinching > 0;
     // Both index fingers on their thumbs. That holds a window shut, and pulls no string.
     const pinched = thread !== undefined && thread.strength > 0.9;
     const state = open ? phase : isRefused ? 'refused' : playing ? `strings ${strings.pinching} ${Math.min(1, strings.up)}` : pinched ? 'pinched' : hands >= 2 ? 'ready' : hands === 1 ? 'one' : 'none';
@@ -86,10 +89,11 @@ export class Coach {
   }
 
   /** Strings are taught one step at a time, each when it is about to be needed. */
-  private playing({ pinching, up, made, plucked }: StringNews, waited: number, isRefused: boolean, time: number) {
-    if (isRefused) return waited > 1.2 ? HINTS.meet : null;
+  private playing({ isInvited, pinching, up, made, plucked }: StringNews, waited: number, isRefused: boolean, time: number) {
+    if (isRefused) return waited > 1.2 ? (up ? HINTS.meet : HINTS.pull) : null;
+    if (!up && isInvited) return waited > 0.5 ? HINTS.pull : null;
     if (pinching === 1 && !up) return waited > 1 ? HINTS.second : null;
-    if (pinching === 2 && !made) this.teach('keep', time, waited > 0.6);
+    if (pinching && up && !made) this.teach('keep', time, waited > 0.4);
     else if (!pinching && made && !plucked) return waited > 0.8 ? HINTS.flick : null;
     else if (!pinching && made >= 2 && plucked >= 6) this.teach('change', time, waited > 1);
     return this.said(time);

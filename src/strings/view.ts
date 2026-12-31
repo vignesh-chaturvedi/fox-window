@@ -86,9 +86,11 @@ export class StringsView {
     const { points, envelope } = this.shape(ink, line, a, b, time);
     for (const { curve, alpha } of envelope) this.ribbon.add(curve, 0.7 * unit, { colour: [colour[0], colour[1], colour[2], alpha * back] });
     this.ribbon.add(points, (this.next === line ? 3.6 : 2.7) * unit, { colour, core: 1 });
-    for (const end of [a, b]) {
-      ink.dot(end, 7, [colour[0], colour[1], colour[2], back], 2.4, { rim: 1.2 });
-      ink.dot(end, 2.8, [1, 1, 1, back], 0);
+    for (const [i, end] of [a, b].entries()) {
+      // An end that a hand could take now opens up, so one can see where to pinch.
+      const isAimedAt = strings.isAimedAt(line.ends[i]!);
+      ink.dot(end, isAimedAt ? 17 : 7, isAimedAt ? WHITE : [colour[0], colour[1], colour[2], back], 2.4, { rim: 1.2 });
+      ink.dot(end, isAimedAt ? 4.4 : 2.8, [1, 1, 1, isAimedAt ? 1 : back], 0);
     }
     if (held) this.drawRuler(ink, strings, line, a, b, going);
     else {

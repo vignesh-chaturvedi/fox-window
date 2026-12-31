@@ -121,7 +121,10 @@ A clear glass version of you was also built. It needs to know the room behind yo
 ## Strings
 
 - **Length to note.** Every note gets the same share of the length. Real strings halve their length for each octave, but hands cannot aim at the few centimetres that would leave for high notes.
-- **Which fingers.** On recorded window poses, thumb and middle finger never came closer than 0.79 palms. A pinch counts from 0.38. The index finger has to be 0.33 away, because one that pinches takes the middle finger along: below 0.3, the two got mixed up.
+- **Which fingers.** On recorded window poses, thumb and middle finger never came closer than 0.79 palms. Next to windows a pinch counts from 0.38, and the index finger has to be 0.33 away, because one that pinches takes the middle finger along. Once somebody asks for strings, the index finger counts as well, from 0.27.
+- **Meant or not.** Hands often travel with their fingers half closed. On recorded hands those averaged 0.25 to 0.27 palms on the way, and pinches that meant it 0.12 to 0.18. So one hand only draws a string when the average is below 0.21.
+- **Two hands.** While one pinches firmly, the other often only half does. If it keeps still, it counts from 0.43.
+- **Letting go** opens the fingers and moves the hand at the same time. A string therefore ends where the fingers were closest in the last fifth of a second.
 - **Pointing is not pinching.** A finger that pinches stays about 0.8 as long as when it is straight. One in a fist, where the thumb may rest on it, measures about 0.35.
 - **A pluck** is a fingertip that has crossed a string between two pictures, faster than three palms a second. On its way back it is slower, and stays silent. Guessing plucks ahead of time was tried, and played wrong notes.
 - **The sound of a pluck** is a wave that runs around a loop as long as one swing, losing its highs on the way ([Karplus and Strong, extended by Jaffe and Smith](https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html)). Most recipes start it with noise. Then every note gets overtones of its own, and some sound an octave too high. It now starts with the shape that a finger leaves.
