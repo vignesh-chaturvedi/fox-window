@@ -48,8 +48,9 @@ class Room {
   /** Pulls a string out between two hands, and lets go. */
   pull(from: number, to: number, y = 0.4) {
     const at = (half: number, open: number) => pinching({ x: MIDDLE - half / 2, y }, { x: MIDDLE + half / 2, y }, open);
-    return this.play(0.3, () => at(from, 1))
-      .play(0.3, (t) => at(from, 1 - t / 0.2 > 0 ? 1 - t / 0.2 : 0))
+    // Hands come together, and the fingers close on the way.
+    return this.play(0.4, (t) => at(0.6 + (from - 0.6) * (t / 0.4), 1 - t / 0.4))
+      .play(0.2, () => at(from, 0))
       .play(0.8, (t) => at(from + (to - from) * Math.min(1, t / 0.6), 0))
       .play(0.3, (t) => at(to, Math.min(1, t / 0.15)))
       .play(0.6, () => []);
@@ -131,14 +132,30 @@ describe('pulling a string', () => {
     expect(lengthOf(line!)).toBeCloseTo(0.6, 1);
     expect(line!.note).toBe(strings.ruler.at(lengthOf(line!)));
     expect(line!.ends.every(({ by }) => by === null)).toBe(true);
-    // No window opened on the way.
-    expect(events).toEqual([]);
+    // Open hands made a window, as always. It made way for the string.
+    expect(events).toEqual(['opened', 'lost']);
   });
 
   it('gives a higher note the shorter it is', () => {
     const notes = [0.2, 0.32, 0.45, 0.6].map((long) => new Room().pull(0.18, long).strings.lines[0]!.note);
     expect(notes).toEqual(notes.toSorted((a, b) => b - a));
     expect(new Set(notes).size).toBe(4);
+  });
+
+  it('works while an effect fills the picture, which then stays', () => {
+    const room = new Room();
+    room.gesture.takeOver(true);
+    for (const y of [0.3, 0.45, 0.6]) room.pull(0.14, 0.5, y);
+    expect(room.strings.lines).toHaveLength(3);
+    expect(room.events).toEqual(['takeover']);
+  });
+
+  it('does not open a window when the hands part', () => {
+    const room = new Room().pull(0.14, 0.5, 0.3);
+    room.events.length = 0;
+    room.pull(0.14, 0.5, 0.5).play(1, () => framing(0.6));
+    expect(room.strings.lines).toHaveLength(2);
+    expect(room.events).toEqual([]);
   });
 
   it('needs both hands', () => {
@@ -241,8 +258,20 @@ describe('a string that is up', () => {
     room.play(1.5, () => framing(0.6));
     expect(room.events).toEqual([]);
     expect(room.gesture.tick(room.time).isRefused).toBe(true);
+    // Two hands far apart that each pinch have not met.
     room.play(0.4, () => framing(0.6, 0.04)).play(0.6, () => framing(0.6));
+    expect(room.events).toEqual([]);
+    room.play(0.4, () => framing(0.36)).play(0.6, () => framing(0.6));
     expect(room.events).toEqual(['opened']);
+  });
+
+  it('leaves the effect alone that fills the picture, until the hands meet', () => {
+    const { room } = up();
+    room.gesture.takeOver(true);
+    room.play(2, () => framing(0.6, 0.04)).play(1, () => framing(0.6));
+    expect(room.events).toEqual(['takeover']);
+    room.play(0.6, () => framing(0.27));
+    expect(room.events).toEqual(['takeover', 'closed']);
   });
 });
 

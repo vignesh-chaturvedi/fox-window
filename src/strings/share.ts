@@ -8,7 +8,7 @@ import type { Strings } from './strings';
  * them a new sight of the hands is for.
  */
 export const share = (gesture: FrameTracker, strings: Strings, hands: readonly Hand[], time: number, holdsWindow: boolean) => {
-  gesture.busy = strings.areBothPinching ? 'both' : strings.isPinching ? 'one' : 'none';
+  gesture.busy = strings.areBothPinching ? 'both' : strings.isPinching ? 'one' : strings.isStarting ? 'soon' : 'none';
   gesture.careful = strings.lines.length > 0;
   gesture.update(hands, time);
   strings.update(gesture.pair, time, !holdsWindow);

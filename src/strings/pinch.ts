@@ -11,6 +11,8 @@ export const PINCH = {
   openMost: 0.5,
   /** From here on they are about to. */
   opening: 0.12,
+  /** Fingers this close will touch in a moment, if the index finger stays out of it. */
+  soon: 0.55,
   /** The window's pinch uses the index finger, so here it must be out of the way. */
   away: 0.36,
   clear: 0.1,
@@ -35,6 +37,7 @@ export class Pinch {
   /** How close they have been, and are now. */
   private low = 1;
   private gap = 1;
+  private index = 1;
   private since = Number.NaN;
   private dropped = false;
   private indexAt = Number.NEGATIVE_INFINITY;
@@ -55,6 +58,7 @@ export class Pinch {
     if (gap > PINCH.openLeast) this.dropped = false;
     const isNew = !this.dropped && gap < PINCH.close && index > PINCH.away && index > gap + PINCH.clear && time - this.indexAt > PINCH.indexRest;
     this.gap = gap;
+    this.index = index;
     if (this.held) this.low = Math.min(this.low, gap);
     const limit = Math.max(PINCH.openLeast, Math.min(PINCH.openMost, this.low + PINCH.open));
     const touches = this.held ? gap < limit : isNew;
@@ -79,6 +83,11 @@ export class Pinch {
     return at;
   }
 
+  /** Are the fingers about to touch, or touching already? */
+  get isNear() {
+    return this.held || (this.gap < PINCH.soon && this.index > PINCH.away && this.index > this.gap + PINCH.clear);
+  }
+
   /** Have the fingers started to open? One hand is often a little later than the other. */
   get isOpening() {
     return this.held && this.gap > Math.max(0.2, this.low + PINCH.opening);
@@ -88,6 +97,7 @@ export class Pinch {
   reset() {
     this.held = this.dropped = false;
     this.since = Number.NaN;
+    this.gap = 1;
   }
 
   /** Lets go at once. The fingers have to part before they can pinch again. */

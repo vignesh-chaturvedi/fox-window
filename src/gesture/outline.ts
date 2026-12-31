@@ -14,7 +14,12 @@ export interface Outline {
   grip: Grip;
   /** Window area divided by the area of a palm. */
   size: number;
+  /** The hands have met. A small window alone may also be two hands far apart that each pinch. */
+  met: boolean;
 }
+
+/** Hands whose fingertips are this close, in palms, have met. */
+const TOUCH = 1.2;
 
 /** Fingertips joined so that the outline does not cross itself. */
 const stretchCorners = (a: Hand, b: Hand): Quad => {
@@ -70,6 +75,12 @@ export const outlineOf = (
   previous: Grip | null,
 ): Outline => {
   const palm = (shapeA.palm + shapeB.palm) / 2;
+  const between = sub(betweenTips(b), betweenTips(a));
+  const across = sub(shapeB.palmCentre, shapeA.palmCentre);
+  // When the hands meet, fingers often slide past each other. The outline then
+  // turns inside out and has an area again, but to the person it is shut.
+  const passed = dot(between, across) <= 0;
+  const met = Math.hypot(between.x, between.y) < TOUCH * palm || (passed && Math.hypot(across.x, across.y) < 3 * palm);
   const ellA = ellOf(a, shapeA);
   const ellB = ellOf(b, shapeB);
   // It takes a clearer pose to switch to the director's frame than to stay in it.
@@ -78,12 +89,9 @@ export const outlineOf = (
     Math.abs(cross(ellA.index, ellA.thumb)) > 0.6 && Math.abs(cross(ellB.index, ellB.thumb)) > 0.6;
   if (squareEnough && halfTurn(ellA, ellB) > needed) {
     const corners = directorCorners(ellA, ellB);
-    if (corners) return { corners, grip: 'director', size: area(corners) / (palm * palm) };
+    if (corners) return { corners, grip: 'director', size: area(corners) / (palm * palm), met };
   }
 
   const corners = stretchCorners(a, b);
-  // When the hands meet, fingers often slide past each other. The outline then
-  // turns inside out and has an area again, but to the person it is shut.
-  const passed = dot(sub(betweenTips(b), betweenTips(a)), sub(shapeB.palmCentre, shapeA.palmCentre)) <= 0;
-  return { corners, grip: 'stretch', size: passed ? 0 : area(corners) / (palm * palm) };
+  return { corners, grip: 'stretch', size: passed ? 0 : area(corners) / (palm * palm), met };
 };

@@ -120,6 +120,11 @@ export class Strings {
     return this.at.every(Boolean);
   }
 
+  /** Are both hands about to pull a string out? */
+  get isStarting() {
+    return this.canPull && this.pinches.every((pinch) => pinch.isNear);
+  }
+
   /** Where hands pinch, for drawing. */
   get grips(): readonly (Point | null)[] {
     return this.at;

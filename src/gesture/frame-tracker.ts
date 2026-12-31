@@ -17,8 +17,9 @@ export const TUNING = {
   closeAfter: 0.07,
   /** After hands met, a window can open for this long even when care is needed. */
   meeting: 1.5,
-  /** How long hands must be together to close a window when care is needed. */
-  closeWithCare: 0.25,
+  /** The same for one that fills the picture, because a pinch may be on its way, and when care is needed. */
+  closeFull: 0.2,
+  closeWithCare: 0.4,
   /** A hand that vanishes this briefly is treated as still there. */
   grace: 0.35,
   /** Two results closer than this are one hand seen twice, */
@@ -131,8 +132,8 @@ const away = (slot: Slot | null, next: Slot) =>
 export class FrameTracker {
   /** The whole picture, as far as the camera sees. */
   bounds: Bounds = [0, 0, 16 / 9, 1];
-  /** What else the hands are doing: nothing, or making something with one hand or both. */
-  busy: 'none' | 'one' | 'both' = 'none';
+  /** What else the hands are doing: nothing, or something with one hand or both, or both are about to. */
+  busy: 'none' | 'one' | 'both' | 'soon' = 'none';
   /**
    * There are other things in the air to touch. A window then only opens between
    * hands that met first, so that playing never opens one by accident.
@@ -163,7 +164,9 @@ export class FrameTracker {
     this.assign(hands, time);
     const [a, b] = this.slots;
     const outline = a && b ? outlineOf(a.hand, b.hand, a.shape, b.shape, this.outline?.grip ?? null) : null;
-    if (outline && outline.size < TUNING.closeSize && this.busy === 'none') this.met = time;
+    // Hands also come together to start on something else. That does not count.
+    if (this.busy !== 'none') this.met = Number.NEGATIVE_INFINITY;
+    else if (outline?.met) this.met = time;
     // Both hands have started on something else, so the window makes way.
     if (this.busy === 'both' && this.open && !this.full) this.shut('lost');
 
@@ -176,7 +179,7 @@ export class FrameTracker {
       this.since = Number.NaN;
     } else {
       this.corners = outline.corners;
-      if (this.held(this.open ? outline.size < TUNING.closeSize : this.framing(outline) && this.isAsked(time), time)) {
+      if (this.held(this.open ? this.isShut(outline) : this.framing(outline) && this.isAsked(time), time)) {
         if (this.open) this.shut('closed');
         else {
           this.open = true;
@@ -284,6 +287,13 @@ export class FrameTracker {
     return Math.min(...xs) < margin && Math.max(...xs) > 1 - margin;
   }
 
+  /** Is there no window left between the hands? */
+  private isShut(outline: Outline) {
+    if (outline.size >= TUNING.closeSize) return false;
+    // One that fills the picture does not need the hands, and they may be at play.
+    return !this.full || (this.busy === 'none' && (!this.careful || outline.met));
+  }
+
   /** Is this pose meant to open a window? */
   private isAsked(time: number) {
     return this.busy === 'none' && (!this.careful || time - this.met < TUNING.meeting);
@@ -316,7 +326,8 @@ export class FrameTracker {
       return false;
     }
     if (Number.isNaN(this.since)) this.since = time;
-    return time - this.since >= (this.open ? (this.careful ? TUNING.closeWithCare : TUNING.closeAfter) : TUNING.openAfter);
+    const closing = this.careful ? TUNING.closeWithCare : this.full ? TUNING.closeFull : TUNING.closeAfter;
+    return time - this.since >= (this.open ? closing : TUNING.openAfter);
   }
 
   /** Keeps each hand in its own slot, so corners never trade places. */
