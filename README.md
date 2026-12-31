@@ -30,7 +30,7 @@ The first time you turn the camera on, the page fetches 10 to 20 MB of trackers.
 | ![Neon](docs/effects/neon.webp) **Neon**<br>Bent glass tubes | ![Thermal](docs/effects/thermal.webp) **Thermal**<br>Like a heat camera, down to a cold nose | ![Chrome](docs/effects/chrome.webp) **Chrome**<br>You, in liquid metal |
 | ![The past](docs/effects/past.webp) **The past**<br>You on old film, two seconds ago | ![Code rain](docs/effects/rain.webp) **Code rain**<br>You, made of falling symbols |
 
-What Scan writes next to your face is measured. The degrees in Thermal are for show, because a normal camera cannot feel heat.
+What Scan writes next to your face is measured. Only the distance is an estimate, because it depends on your camera's lens. The degrees in Thermal are for show: a normal camera cannot feel heat.
 
 ## How it works
 
